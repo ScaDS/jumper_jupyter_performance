@@ -31,7 +31,13 @@
 .diagram-toolbar { position: relative; z-index: 7; }
 .diagram-check { display: flex; align-items: center; gap: 5px; cursor: pointer; }
 .diagram-check:has(input:disabled) { color: var(--muted); cursor: default; }
-.diagram-export-all { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.diagram-export { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-left: auto; }
+.diagram-export .picker { margin-right: 8px; }
+/* At the right end of the toolbar the menu opens leftwards, inside the page. */
+.diagram-export .picker .options { left: auto; right: 0; }
+.diagram-export button.link:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+.diagram-export-status { margin-left: 6px; font-size: 12px; color: var(--muted); }
+.diagram-export-status.error { color: var(--bad); }
 .picker-shortcuts {
   display: flex;
   gap: 6px;

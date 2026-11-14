@@ -7,19 +7,17 @@
 //
 // Plotly is loaded the first time the page is opened rather than with the
 // monitor: it is most of the bytes the page would otherwise ship, and the
-// tables do not need it. Uses `$`, `el`, `table` and `getJSON` from app.js,
-// which is loaded after this file and has run by the time anything here is
-// called.
+// tables do not need it. Uses `$`, `el` and `table` from dom.js, `getJSON`
+// from app.js - loaded after this file, and run by the time anything here
+// is called - and `diagramExport` from export/export.js.
+//
+// The same code draws a page exported as HTML, on the data the page
+// carries: see `openEmbedded`.
 
 const diagrams = (() => {
   const PLOTLY_SOURCE = "/static/vendor/plotly/plotly.min.js";
   const BASELINE = "base";
 
-  // Roles, not series: the two references and the suggestions are three
-  // kinds of program. The first three slots of the validated categorical
-  // palette, which stay apart in every pair for every colour-vision type.
-  // The charts are light whatever the page's theme, so an exported image
-  // looks the same as the one on screen.
   // A download arrow over a bar, for the mode bar's SVG button; Plotly
   // ships no icon for it.
   const SVG_ICON = {
@@ -28,6 +26,11 @@ const diagrams = (() => {
     path: "M450 100h100v430h140l-190 210-190-210h140z M150 800h700v100h-700z",
   };
 
+  // Roles, not series: the two references and the suggestions are three
+  // kinds of program. The first three slots of the validated categorical
+  // palette, which stay apart in every pair for every colour-vision type.
+  // The charts are light whatever the page's theme, so an exported image
+  // looks the same as the one on screen.
   const COLOURS = {
     suggestion: "#2a78d6",
     slow: "#eb6834",
@@ -45,6 +48,9 @@ const diagrams = (() => {
   const HEIGHT = 560;
   const MARGIN = { left: 76, right: 24, top: 118, bottom: 70 };
   const MARGIN_BOTTOM_PRESETS = 124;
+  const MARGIN_BOTTOM_REPETITIONS = 150;
+  // Between the repetition columns of one preset and those of the next.
+  const PRESET_GAP = 0.6;
 
   const VARIANTS = [
     {
@@ -70,6 +76,13 @@ const diagrams = (() => {
       label: "pooled",
       hint: "one column per usecase, the chosen presets together",
     },
+    {
+      id: "repetition",
+      label: "per preset × repetition",
+      hint: "a column per repetition inside each chosen preset - one " +
+        "repetition is one review, so a whole response that failed is " +
+        "an empty column",
+    },
   ];
 
   const view = {
@@ -77,8 +90,17 @@ const diagrams = (() => {
     columns: "preset",
     wrong: true,
     presets: [BASELINE],
+    // Charts left out of an export, by metric: one added later is in.
+    notExported: [],
   };
-  const state = { run: "", data: null, stale: true, plotly: null, ticket: 0 };
+  const state = {
+    run: "",
+    data: null,
+    stale: true,
+    plotly: null,
+    ticket: 0,
+    embedded: false,
+  };
 
   // -- view -------------------------------------------------------------
 
@@ -96,12 +118,18 @@ const diagrams = (() => {
       }
       if (typeof saved.wrong === "boolean") view.wrong = saved.wrong;
       if (Array.isArray(saved.presets)) view.presets = saved.presets.map(String);
+      if (Array.isArray(saved.notExported)) {
+        view.notExported = saved.notExported.map(String);
+      }
     } catch (failure) {
       // Private windows, cleared site data, storage disabled: not an error.
     }
   }
 
   function saveView() {
+    // An exported page starts from the view it was exported with; the
+    // monitor's storage is not its own.
+    if (state.embedded) return;
     try {
       localStorage.setItem("monitor.diagrams", JSON.stringify(view));
     } catch (failure) {
@@ -180,6 +208,18 @@ const diagrams = (() => {
     state.stale = true;
   }
 
+  // A page exported as HTML: the data, the view and Plotly came with it,
+  // and nothing is fetched.
+  function openEmbedded(bundle) {
+    state.embedded = true;
+    Object.assign(view, bundle.view);
+    state.run = bundle.data.run;
+    state.data = bundle.data;
+    state.stale = false;
+    state.plotly = Promise.resolve(window.Plotly);
+    draw();
+  }
+
   // -- page -------------------------------------------------------------
 
   function draw(options = {}) {
@@ -208,10 +248,14 @@ const diagrams = (() => {
       const figure = figureOf(card.metric, data);
       Plotly.react(card.plot, figure.traces, figure.layout, figure.config);
     }
-    if (options.keepOpen) {
-      const menu = bar.querySelector("details.picker");
-      if (menu) menu.open = true;
-    }
+    reopen(bar, options.keepOpen);
+  }
+
+  // A menu stays open across the redraw its own checkbox caused.
+  function reopen(bar, picker) {
+    if (!picker) return;
+    const menu = bar.querySelector(`details.picker[data-picker="${picker}"]`);
+    if (menu) menu.open = true;
   }
 
   function toolbar(data) {
@@ -252,12 +296,99 @@ const diagrams = (() => {
       ]),
       el("span", { class: "filters-label" }, "columns:"),
       radios(COLUMNS, "columns"),
-      el("span", { class: "diagram-export-all" }, [
-        el("span", { class: "filters-label" }, "export all:"),
-        el("button", { type: "button", class: "link", onclick: () => exportAll(data, "png") }, "PNG"),
-        el("button", { type: "button", class: "link", onclick: () => exportAll(data, "svg") }, "SVG"),
-      ]),
+      exportBar(data),
     ]);
+  }
+
+  // What leaves the page, for the charts ticked under "charts": pictures,
+  // a page of their own, or a notebook. An exported page cannot export a
+  // page - the files it would be made of are on the monitor.
+  function exportBar(data) {
+    const status = el("span", { class: "diagram-export-status" });
+    const none = !exportedMetrics(data).length;
+    const button = (label, hint, action) => el("button", {
+      type: "button",
+      class: "link",
+      title: hint,
+      disabled: none ? "disabled" : null,
+      onclick: () => runExport(status, action),
+    }, label);
+    return el("span", { class: "diagram-export" }, [
+      chartPicker(data),
+      el("span", { class: "filters-label" }, "export:"),
+      button(
+        "PNG",
+        "one picture per chart, three times the screen size",
+        () => exportImages(data, "png"),
+      ),
+      button(
+        "SVG",
+        "one vector picture per chart",
+        () => exportImages(data, "svg"),
+      ),
+      state.embedded ? null : button(
+        "HTML",
+        "one file with the data and Plotly inside: the charts with every " +
+          "control of this toolbar, offline, in any browser (about 5 MB)",
+        () => exportPage(data),
+      ),
+      button(
+        "notebook",
+        "a Jupyter notebook with the charts in its cell outputs: " +
+          "interactive in JupyterLab and VS Code, a picture on GitHub",
+        () => exportNotebook(data),
+      ),
+      status,
+    ]);
+  }
+
+  // One checkbox per chart: what the export buttons take.
+  function chartPicker(data) {
+    const chosen = exportedMetrics(data);
+    const options = data.metrics.map((metric) =>
+      el("label", {}, [
+        el("input", {
+          type: "checkbox",
+          checked: chosen.includes(metric) ? "checked" : null,
+          onchange: (event) => {
+            const left = new Set(view.notExported);
+            if (event.target.checked) left.delete(metric.id);
+            else left.add(metric.id);
+            view.notExported = [...left];
+            saveView();
+            redrawToolbar("charts");
+          },
+        }),
+        metric.title,
+      ]));
+    const shortcut = (label, notExported) => el("button", {
+      type: "button",
+      class: "link",
+      onclick: () => {
+        view.notExported = notExported;
+        saveView();
+        redrawToolbar("charts");
+      },
+    }, label);
+    options.push(el("span", { class: "picker-shortcuts" }, [
+      shortcut("all", []),
+      shortcut("none", data.metrics.map((metric) => metric.id)),
+    ]));
+    return el("details", { class: "picker", "data-picker": "charts" }, [
+      el("summary", {}, `charts  ${chosen.length} of ${data.metrics.length}`),
+      el("div", { class: "options" }, options),
+    ]);
+  }
+
+  // The charts are not redrawn for a change of what is exported.
+  function redrawToolbar(keepOpen) {
+    const bar = toolbar(state.data);
+    $("diagrams").querySelector(".diagram-toolbar").replaceWith(bar);
+    reopen(bar, keepOpen);
+  }
+
+  function exportedMetrics(data) {
+    return data.metrics.filter((metric) => !view.notExported.includes(metric.id));
   }
 
   // One checkbox per preset. The baseline alone is the default: the charts
@@ -294,7 +425,7 @@ const diagrams = (() => {
       shortcut("all", data.presets.slice()),
       shortcut("baseline only", [BASELINE]),
     ]));
-    return el("details", { class: "picker" }, [
+    return el("details", { class: "picker", "data-picker": "presets" }, [
       el("summary", {}, `presets  ${chosen.length} of ${data.presets.length}`),
       el("div", { class: "options" }, options),
     ]);
@@ -354,24 +485,66 @@ const diagrams = (() => {
   // -- figure -----------------------------------------------------------
 
   // Where everything sits on the x axis: a group per usecase, and inside it
-  // a slot per chosen preset, or one slot when the presets are pooled.
+  // a slot per chosen preset, per preset and repetition, or one slot when
+  // the presets are pooled. A slot's offset is its x inside the group.
   function geometryOf(data) {
     const usecases = data.usecases.filter((usecase) => usecase.verified);
     const presets = chosenPresets(data);
-    const perPreset = view.columns === "preset";
-    const slots = perPreset ? presets : [""];
-    const gap = perPreset ? 1.5 : 0.7;
+    const mode = view.columns;
+    const repetitions = mode === "repetition" ? repetitionsOf(data, presets) : [];
+    const slots = [];
+    if (mode === "pooled") {
+      slots.push({ preset: null, repetition: null, offset: 0 });
+    } else if (mode === "preset") {
+      presets.forEach((preset, index) =>
+        slots.push({ preset, repetition: null, offset: index }));
+    } else {
+      presets.forEach((preset, presetIndex) =>
+        repetitions.forEach((repetition, index) => slots.push({
+          preset,
+          repetition,
+          offset: presetIndex * (repetitions.length + PRESET_GAP) + index,
+        })));
+    }
+    const width = slots[slots.length - 1].offset;
+    const gap = mode === "pooled" ? 0.7 : 1.5;
     const groups = usecases.map((usecase, index) => {
-      const start = index * (slots.length + gap);
-      return { usecase, start, end: start + slots.length - 1 };
+      const start = index * (width + 1 + gap);
+      return { usecase, start, end: start + width };
     });
     const byUsecase = new Map(groups.map((group) => [group.usecase.id, group]));
+    const byKey = new Map(slots.map((slot) => [slotKey(slot.preset, slot.repetition), slot]));
     const position = (point) => {
       const group = byUsecase.get(point.usecase);
-      if (!group) return null;
-      return group.start + (perPreset ? slots.indexOf(point.ablation) : 0);
+      const slot = byKey.get(slotKey(
+        mode === "pooled" ? null : point.ablation,
+        mode === "repetition" ? point.repetition ?? null : null,
+      ));
+      return group && slot ? group.start + slot.offset : null;
     };
-    return { groups, slots, presets, perPreset, gap, position };
+    return { groups, slots, presets, repetitions, mode, gap, position };
+  }
+
+  // The repetitions the chosen presets were drawn in, whatever became of
+  // them: a repetition whose every suggestion failed keeps its column, and
+  // the column stays empty. A review without a record has no repetition
+  // and comes last.
+  function repetitionsOf(data, presets) {
+    const found = new Set(data.suggestions
+      .filter((one) => presets.includes(one.ablation))
+      .map((one) => one.repetition ?? null));
+    const repetitions = [...found].sort((left, right) =>
+      (left === null) - (right === null) || left - right);
+    return repetitions.length ? repetitions : [null];
+  }
+
+  function slotKey(preset, repetition) {
+    return JSON.stringify([preset, repetition]);
+  }
+
+  function repetitionName(repetition, compact) {
+    const number = repetition === null ? "?" : String(repetition);
+    return compact ? number : `r${number}`;
   }
 
   function pointsOf(metric, data, geometry) {
@@ -406,7 +579,7 @@ const diagrams = (() => {
       if (!slots.has(x)) slots.set(x, []);
       slots.get(x).push(point);
     }
-    const width = geometry.perPreset ? 0.64 : 0.8;
+    const width = geometry.mode === "pooled" ? 0.8 : 0.64;
     const placed = new Map();
     for (const [x, members] of slots) {
       members.sort((left, right) => gridOrder(left, right, data));
@@ -621,28 +794,38 @@ const diagrams = (() => {
   }
 
   function layoutOf(metric, data, geometry) {
-    const named = geometry.perPreset && geometry.slots.length > 1;
-    const bottom = named ? MARGIN_BOTTOM_PRESETS : MARGIN.bottom;
+    const byRepetition = geometry.mode === "repetition";
+    const manyPresets = geometry.presets.length > 1;
+    // The ticks name what the slots are, so the usecases are named above
+    // their groups instead - unless each group is one slot.
+    const named = byRepetition || (geometry.mode === "preset" && manyPresets);
+    const bottom = byRepetition
+      ? (manyPresets ? MARGIN_BOTTOM_REPETITIONS : MARGIN.bottom)
+      : (named ? MARGIN_BOTTOM_PRESETS : MARGIN.bottom);
     const top = named ? MARGIN.top : MARGIN.top - 22;
     const plotHeight = HEIGHT - top - bottom;
+    // Past a dozen columns a group, "r0" no longer fits its column and
+    // the number alone does.
+    const compact = byRepetition && geometry.slots.length > 12;
     const first = geometry.groups[0];
     const last = geometry.groups[geometry.groups.length - 1];
+    // In x units, so that the more columns there are, the more of them the
+    // margin takes: the "fast" and "slow" labels keep their room.
+    const span = last.end - first.start;
     const tickvals = [];
     const ticktext = [];
     for (const group of geometry.groups) {
-      if (geometry.perPreset && geometry.slots.length > 1) {
-        geometry.slots.forEach((preset, index) => {
-          tickvals.push(group.start + index);
-          ticktext.push(preset);
-        });
+      if (named) {
+        for (const slot of geometry.slots) {
+          tickvals.push(group.start + slot.offset);
+          ticktext.push(byRepetition ? repetitionName(slot.repetition, compact) : slot.preset);
+        }
       } else {
         tickvals.push((group.start + group.end) / 2);
         ticktext.push(shortName(group.usecase.id));
       }
     }
-    // With a slot per preset the ticks name the presets, so the usecases
-    // are named above their groups instead.
-    const headers = geometry.perPreset && geometry.slots.length > 1
+    const headers = named
       ? geometry.groups.map((group) => ({
           x: (group.start + group.end) / 2,
           y: 1,
@@ -655,25 +838,47 @@ const diagrams = (() => {
           font: { size: 13, color: COLOURS.ink },
         }))
       : [];
-    const separators = geometry.groups.slice(1).map((group, index) => {
-      const x = (geometry.groups[index].end + group.start) / 2;
-      return {
-        type: "line",
-        xref: "x",
-        yref: "paper",
-        x0: x,
-        x1: x,
-        y0: 0,
-        y1: 1,
-        line: { color: COLOURS.separator, width: 1 },
-      };
-    });
-    const variant = VARIANTS.find((one) => one.id === view.variant).label;
-    const presets = geometry.presets.length === data.presets.length && data.presets.length > 1
-      ? `all ${data.presets.length} presets`
-      : geometry.presets.join(", ");
-    const subtitle = `${data.run} · ${presets} · ` +
-      `${variant === "all" ? "all suggestions" : variant}`;
+    // With repetitions under the ticks, the presets are named below them,
+    // slanted like the preset ticks of the per-preset view.
+    const presetLabels = byRepetition && manyPresets
+      ? geometry.groups.flatMap((group) => geometry.presets.map((preset) => {
+          const own = geometry.slots.filter((slot) => slot.preset === preset);
+          return {
+            x: group.start + (own[0].offset + own[own.length - 1].offset) / 2,
+            y: 0,
+            xref: "x",
+            yref: "paper",
+            xanchor: "right",
+            yanchor: "top",
+            yshift: -24,
+            textangle: -40,
+            text: escapeMarkup(preset),
+            showarrow: false,
+            font: { size: 12, color: COLOURS.ink },
+          };
+        }))
+      : [];
+    // Between usecases the strongest line once there are lines inside a
+    // group: a solid one between presets, a dotted one between the
+    // repetitions of a preset, so the columns read as columns.
+    const separators = geometry.groups.slice(1).map((group, index) => separator(
+      (geometry.groups[index].end + group.start) / 2,
+      byRepetition ? COLOURS.axis : COLOURS.separator,
+    ));
+    if (byRepetition) {
+      for (const group of geometry.groups) {
+        geometry.slots.slice(1).forEach((slot, index) => {
+          const before = geometry.slots[index];
+          const x = group.start + (before.offset + slot.offset) / 2;
+          separators.push(separator(
+            x,
+            COLOURS.separator,
+            before.preset === slot.preset ? "dot" : "solid",
+          ));
+        });
+      }
+    }
+    const subtitle = `${data.run} · ${viewSummary(data)}`;
 
     return {
       height: HEIGHT,
@@ -705,8 +910,9 @@ const diagrams = (() => {
       xaxis: {
         tickvals,
         ticktext,
-        tickangle: geometry.perPreset && geometry.slots.length > 1 ? -40 : 0,
-        range: [first.start - 0.8, last.end + 1.9],
+        tickangle: geometry.mode === "preset" && manyPresets ? -40 : 0,
+        tickfont: { size: compact ? 10 : 12 },
+        range: [first.start - Math.max(0.8, span * 0.01), last.end + Math.max(1.9, span * 0.045)],
         showgrid: false,
         zeroline: false,
         linecolor: COLOURS.axis,
@@ -724,8 +930,21 @@ const diagrams = (() => {
         linecolor: COLOURS.axis,
         automargin: true,
       },
-      annotations: headers,
+      annotations: [...headers, ...presetLabels],
       shapes: separators,
+    };
+  }
+
+  function separator(x, color, dash = "solid") {
+    return {
+      type: "line",
+      xref: "x",
+      yref: "paper",
+      x0: x,
+      x1: x,
+      y0: 0,
+      y1: 1,
+      line: { color, width: 1, dash },
     };
   }
 
@@ -744,21 +963,93 @@ const diagrams = (() => {
     });
   }
 
-  async function exportAll(data, format) {
+  async function exportImages(data, format) {
     // One after another: a browser asked for several downloads at once may
     // drop all but the first, and asks once whether to allow the rest.
-    for (const plot of $("diagrams").querySelectorAll(".diagram-plot")) {
-      const metric = data.metrics.find((one) => one.id === plot.dataset.metric);
-      if (metric) await exportChart(plot, metric, data, format);
+    for (const { plot, metric } of exportedCharts(data)) {
+      await exportChart(plot, metric, data, format);
     }
   }
 
+  // The page as it is now - presets, modes and all - with only the ticked
+  // charts, and only their values in the data it carries.
+  function exportPage(data) {
+    const kept = new Set(exportedMetrics(data).map((metric) => metric.id));
+    const only = (values) => Object.fromEntries(
+      Object.entries(values).filter(([id]) => kept.has(id)));
+    const place = (program) => ({ ...program, values: only(program.values) });
+    return diagramExport.page({
+      data: {
+        ...data,
+        metrics: data.metrics.filter((metric) => kept.has(metric.id)),
+        usecases: data.usecases.map((usecase) => (usecase.references
+          ? {
+              ...usecase,
+              references: {
+                slow: place(usecase.references.slow),
+                fast: place(usecase.references.fast),
+              },
+            }
+          : usecase)),
+        suggestions: data.suggestions.map(place),
+      },
+      view: { ...view, notExported: [] },
+      name: fileStem(data, "diagrams"),
+    });
+  }
+
+  function exportNotebook(data) {
+    const columns = COLUMNS.find((one) => one.id === view.columns).label;
+    return diagramExport.notebook({
+      run: data.run,
+      summary: `${viewSummary(data)}, ${columns}`,
+      charts: exportedCharts(data),
+      name: fileStem(data, "diagrams"),
+    });
+  }
+
+  async function runExport(status, action) {
+    status.className = "diagram-export-status";
+    status.textContent = "exporting...";
+    try {
+      await action();
+      status.textContent = "";
+    } catch (failure) {
+      status.className = "diagram-export-status error";
+      status.textContent = `export failed: ${failure.message}`;
+    }
+  }
+
+  // The drawn charts the export takes, in the page's order.
+  function exportedCharts(data) {
+    const kept = new Set(exportedMetrics(data).map((metric) => metric.id));
+    return [...$("diagrams").querySelectorAll(".diagram-plot")]
+      .filter((plot) => kept.has(plot.dataset.metric))
+      .map((plot) => ({
+        plot,
+        metric: data.metrics.find((metric) => metric.id === plot.dataset.metric),
+      }));
+  }
+
   function fileName(metric, data) {
+    return fileStem(data, metric.id);
+  }
+
+  function fileStem(data, what) {
     const presets = chosenPresets(data);
     const which = presets.length === data.presets.length ? "all_presets" : presets.join("+");
-    return [data.run, metric.id, which, view.variant, view.columns]
+    return [data.run, what, which, view.variant, view.columns]
       .join("_")
       .replace(/[^A-Za-z0-9_+.-]+/g, "-");
+  }
+
+  // The presets and the variant, as the subtitles and the notebook say them.
+  function viewSummary(data) {
+    const presets = chosenPresets(data);
+    const named = presets.length === data.presets.length && data.presets.length > 1
+      ? `all ${data.presets.length} presets`
+      : presets.join(", ");
+    return `${named} · ${view.variant === "all" ? "all suggestions" : "best per generation"}`;
   }
 
   // -- formatting -------------------------------------------------------
@@ -800,5 +1091,5 @@ const diagrams = (() => {
   }
 
   restoreView();
-  return { open, invalidate };
+  return { open, invalidate, openEmbedded };
 })();

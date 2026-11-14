@@ -40,11 +40,24 @@ run's diagrams directly.
 Diagrams are drawn from `verification/`, so a run shows them once
 `cli.verify` has been run on it. The toolbar picks the presets (only `base`
 by default), all suggestions or each generation's best, and a column per
-preset or one pooled column per usecase. Each chart exports from its mode
-bar - the camera as PNG (three times the screen size), the arrow beside it
-as SVG - and "export all" saves every chart at once, in the browser - no
-kaleido needed. Plotly is vendored under `static/vendor/plotly/` and loaded
-only when Diagrams is opened.
+preset, a column per repetition inside each preset - one repetition is one
+review, so a response that failed as a whole is an empty column - or one
+pooled column per usecase.
+
+Each chart exports from its mode bar - the camera as PNG (three times the
+screen size), the arrow beside it as SVG. The toolbar exports the charts
+ticked under "charts", together:
+
+| Export | What it is |
+|---|---|
+| PNG, SVG | One picture per chart |
+| HTML | One file with the data, the page's code and Plotly inside (about 5 MB): the charts with every control of the toolbar, offline, in any browser - for a colleague without the cluster |
+| notebook | A Jupyter notebook whose cell outputs hold the figures: interactive in JupyterLab and VS Code, a picture on GitHub; running it draws them again from its own copy, with `plotly` |
+
+All of it is made in the browser - no kaleido needed. Plotly is vendored
+under `static/vendor/plotly/` and loaded only when Diagrams is opened; an
+exported page takes its code from `static/diagrams/export/`, and the
+helpers it shares with the monitor from `static/dom/dom.js`.
 
 Progress comes from the records rather than from the pass index: a pass
 writes its verdict only when it ends, which under a full replay is hours
