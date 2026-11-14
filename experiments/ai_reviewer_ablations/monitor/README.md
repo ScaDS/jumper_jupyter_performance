@@ -30,7 +30,21 @@ JSON crosses the network.
 |---|---|
 | Inputs | Which context sources each preset had, the usecases with their reference facts, and the files the run used |
 | Shards | The pass grid, coloured by state or by the job that owns it, and a row per shard with its queue state |
-| Results | Where the output went, a comparison across runs, the metric table, and judge coverage |
+| Results → Tables | Where the output went, a comparison across runs, the metric table, and judge coverage |
+| Results → Diagrams | Every verified program of the run between the two humans of its pair - one chart per metric (Speedup, Memory reduction, Runtime %, Memory %, Share of the human speedup), all usecases on each |
+
+The open tab and the run live in the address -
+`http://localhost:8765/?run=ecco_paper_pilot#results/diagrams` opens that
+run's diagrams directly.
+
+Diagrams are drawn from `verification/`, so a run shows them once
+`cli.verify` has been run on it. The toolbar picks the presets (only `base`
+by default), all suggestions or each generation's best, and a column per
+preset or one pooled column per usecase. Each chart exports from its mode
+bar - the camera as PNG (three times the screen size), the arrow beside it
+as SVG - and "export all" saves every chart at once, in the browser - no
+kaleido needed. Plotly is vendored under `static/vendor/plotly/` and loaded
+only when Diagrams is opened.
 
 Progress comes from the records rather than from the pass index: a pass
 writes its verdict only when it ends, which under a full replay is hours

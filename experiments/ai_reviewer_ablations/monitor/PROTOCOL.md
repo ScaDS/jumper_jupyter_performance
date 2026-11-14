@@ -33,6 +33,7 @@ below that can be broken by a program is asserted there.
     ├── analysis_metrics.md       rendered tables
     ├── suggestions_metrics.md
     ├── judge/                    packets, verdicts, gaps
+    ├── verification/             cli.verify's measurements, per usecase
     └── .hydra/config.yaml        the fully composed configuration
 ```
 
@@ -149,6 +150,30 @@ The record id is also the file name and encodes the grid position:
 | `shard` | `NN-of-NN`, naming the slice this job ran |
 | `slurm_job_id` | The queue's id, when there was a queue |
 | `node`, `recorded_at` | Where and when |
+
+### `verification/<usecase with / as ->/`
+
+Written by `cli.verify`; read by the Diagrams page. Every program in one
+usecase's directory was measured on the same inputs under the same limits.
+
+`references.json`:
+
+| Field | Meaning |
+|---|---|
+| `entries.original`, `entries.human_fast` | the slow and the fast human program |
+| `population` | list of CodeNet submissions, re-run |
+
+`<reviewer run id>.json`, one per review:
+
+| Field | Meaning |
+|---|---|
+| `reviewer_run_id` | joins to `identity.reviewer_run_id` of a review record, for repetition and generation |
+| `ablation` | the preset, for a review whose record is missing |
+| `suggestions.<label>` | one measurement per suggestion, keyed by its index |
+
+A measurement is `status` (`ok`, `failed`, `timeout`, ...), `time_s`,
+`peak_memory_bytes`, `correct` (`true`, `false` or null) and `error`. A
+measurement with no positive `time_s` did not run, whatever its status.
 
 ### `summary.csv`
 

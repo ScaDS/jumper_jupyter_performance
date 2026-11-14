@@ -84,7 +84,7 @@ async function loadRuns() {
   const { runs } = await getJSON("/api/runs");
   knownRuns = runs;
   const select = $("run-select");
-  const chosen = select.value;
+  const chosen = select.value || addressedRun();
   const option = (run) =>
     el("option", { value: run.name }, `${run.name}  (${run.records} records)`);
   select.replaceChildren(...runs.map(option));
@@ -105,6 +105,10 @@ async function update() {
     const own = (snapshot.results && snapshot.results.summary) || [];
     await refreshCombined(selectedUsecases());
     render();
+    // The diagrams read cli.verify's output, which may have grown since:
+    // re-read now if they are on screen, on next opening if not.
+    diagrams.invalidate();
+    if (diagramsVisible()) diagrams.open(run);
   } catch (failure) {
     $("counters").replaceChildren(el("span", { class: "error" }, failure.message));
   } finally {
@@ -1031,18 +1035,79 @@ function dialog(title, body) {
   $("overlay").hidden = false;
 }
 
+// Which tab is open, and on Results which page, lives in the address: a
+// reload, or a link sent to someone, lands where it was - #results/diagrams.
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach((one) =>
+    one.classList.toggle("is-active", one.dataset.tab === name));
+  document.querySelectorAll(".panel").forEach((one) =>
+    one.classList.toggle("is-active", one.id === `panel-${name}`));
+  if (diagramsVisible()) diagrams.open(currentRun());
+}
+
+function showSubtab(name) {
+  document.querySelectorAll(".subtab").forEach((one) =>
+    one.classList.toggle("is-active", one.dataset.subtab === name));
+  document.querySelectorAll(".subpanel").forEach((one) =>
+    one.classList.toggle("is-active", one.id === `subpanel-${name}`));
+  if (diagramsVisible()) diagrams.open(currentRun());
+}
+
+// Plotly measures its container when it draws, so the diagrams are drawn
+// only while they can be seen.
+function diagramsVisible() {
+  return $("panel-results").classList.contains("is-active") &&
+    $("subpanel-diagrams").classList.contains("is-active");
+}
+
+function writeAddress() {
+  const tab = document.querySelector(".tab.is-active").dataset.tab;
+  const page = document.querySelector(".subtab.is-active").dataset.subtab;
+  const run = currentRun();
+  history.replaceState(
+    null,
+    "",
+    (run ? `?run=${encodeURIComponent(run)}` : location.pathname) +
+      (tab === "results" ? `#results/${page}` : `#${tab}`),
+  );
+}
+
+// The run named in the address, which the run menu opens on until someone
+// picks another.
+function addressedRun() {
+  return new URLSearchParams(location.search).get("run") || "";
+}
+
+function readAddress() {
+  const [tab, page] = location.hash.slice(1).split("/");
+  if ([...document.querySelectorAll(".subtab")].some((one) => one.dataset.subtab === page)) {
+    showSubtab(page);
+  }
+  if ([...document.querySelectorAll(".tab")].some((one) => one.dataset.tab === tab)) {
+    showTab(tab);
+  }
+}
+
 document.querySelectorAll(".tab").forEach((tab) => {
   tab.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((one) => one.classList.remove("is-active"));
-    document.querySelectorAll(".panel").forEach((one) => one.classList.remove("is-active"));
-    tab.classList.add("is-active");
-    $(`panel-${tab.dataset.tab}`).classList.add("is-active");
+    showTab(tab.dataset.tab);
+    writeAddress();
   });
 });
+document.querySelectorAll(".subtab").forEach((subtab) => {
+  subtab.addEventListener("click", () => {
+    showSubtab(subtab.dataset.subtab);
+    writeAddress();
+  });
+});
+window.addEventListener("hashchange", readAddress);
 
 $("compare").addEventListener("click", compare);
 $("update").addEventListener("click", update);
-$("run-select").addEventListener("change", update);
+$("run-select").addEventListener("change", () => {
+  writeAddress();
+  update();
+});
 $("colour-by-shard").addEventListener("change", (event) => {
   colourByShard = event.target.checked;
   if (snapshot) renderShards();
@@ -1071,4 +1136,5 @@ document.addEventListener("keydown", (event) => {
 
 restoreFilters();
 restoreMetricView();
+readAddress();
 update();

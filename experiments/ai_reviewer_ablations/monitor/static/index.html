@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ablation run monitor</title>
 <link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/diagrams/diagrams.css">
 </head>
 <body>
 
@@ -64,6 +65,12 @@
   </section>
 
   <section class="panel" id="panel-results">
+    <nav class="subtabs" role="tablist">
+      <button class="subtab is-active" data-subtab="tables" role="tab">Tables</button>
+      <button class="subtab" data-subtab="diagrams" role="tab">Diagrams</button>
+    </nav>
+
+    <div class="subpanel is-active" id="subpanel-tables">
     <h2>Compare runs</h2>
     <p class="note">
       Runs can be pooled only when they use the same presets, defined the
@@ -109,6 +116,11 @@
 
     <h2>Where the results are</h2>
     <div id="where"></div>
+    </div>
+
+    <div class="subpanel" id="subpanel-diagrams">
+      <div id="diagrams"></div>
+    </div>
   </section>
 </main>
 
@@ -124,6 +136,7 @@
 
 <script src="/static/metric_help.js"></script>
 <script src="/static/vendor/mathjax/tex-svg.js" async></script>
+<script src="/static/diagrams/diagrams.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

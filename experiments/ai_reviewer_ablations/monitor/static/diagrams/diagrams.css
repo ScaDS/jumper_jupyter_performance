@@ -1,0 +1,66 @@
+/* The Diagrams page of Results. The toolbar and the table borrow the
+   monitor's own classes; what is here is the chart cards. */
+
+/* Pages of the Results tab: a quieter row than the tabs above it, so the
+   two levels are not read as one. */
+.subtabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  margin: 0 0 16px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.subtab {
+  border: none;
+  border-radius: 6px;
+  background: none;
+  padding: 5px 14px;
+  color: var(--muted);
+}
+.subtab.is-active {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+}
+.subpanel { display: none; }
+.subpanel.is-active { display: block; }
+
+.diagram-toolbar { position: relative; z-index: 7; }
+.diagram-check { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.diagram-check:has(input:disabled) { color: var(--muted); cursor: default; }
+.diagram-export-all { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.picker-shortcuts {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.diagram-pairs { margin: 0 0 14px; }
+.diagram-pairs > summary { cursor: pointer; color: var(--muted); margin-bottom: 6px; }
+
+/* A card stays light in a dark page: the chart is drawn light so that what
+   is exported is what was looked at, and its text has to sit on the same
+   surface. */
+.diagram-card {
+  --surface: #ffffff;
+  --raised: #f5f6f8;
+  --ink: #1b1d21;
+  --muted: #6b7078;
+  --line: #d9dce1;
+  --accent: #3c5ccf;
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 14px 4px;
+  margin: 0 0 18px;
+}
+/* Held open while Plotly draws, so a redraw does not collapse the page
+   under the reader's scroll position. */
+.diagram-plot { min-height: 560px; }

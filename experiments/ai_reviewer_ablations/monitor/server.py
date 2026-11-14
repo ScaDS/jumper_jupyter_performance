@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from monitor import model, slurm
+from monitor import diagrams, model, slurm
 
 STATIC = Path(__file__).parent / "static"
 DEFAULT_PORT = 8765
@@ -74,6 +74,8 @@ class MonitorHandler(BaseHTTPRequestHandler):
                 self._send_json(self._snapshot(query))
             elif route.path == "/api/record":
                 self._send_json(self._record(query))
+            elif route.path == "/api/diagrams":
+                self._send_json(diagrams.read_diagrams(self._run_path(query)))
             else:
                 self._send_error(404, f"no route {route.path}")
         except FileNotFoundError as missing:
