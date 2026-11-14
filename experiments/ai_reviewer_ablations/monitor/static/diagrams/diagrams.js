@@ -37,6 +37,10 @@ const diagrams = (() => {
     fast: "#1baf7a",
     wrong: "#8f8e89",
     corridor: "rgba(27, 175, 122, 0.08)",
+    // The dataset's distribution: the corridor's hue, denser, since it is
+    // the same humans, counted.
+    density: "rgba(27, 175, 122, 0.16)",
+    densityEdge: "rgba(27, 175, 122, 0.55)",
     separator: "#e2e2de",
     grid: "#ececea",
     axis: "#c9c9c4",
@@ -44,11 +48,23 @@ const diagrams = (() => {
     muted: "#6b7078",
     surface: "#ffffff",
   };
+  // Points the wave's outline is drawn through, from the slowest to the
+  // fastest submission.
+  const DENSITY_STEPS = 120;
+  // The narrowest kernel, in decades: a dataset whose submissions all
+  // measured the same is drawn as a thin lens rather than divided by zero.
+  const MIN_BANDWIDTH = 0.01;
+
   const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
   const HEIGHT = 560;
   const MARGIN = { left: 76, right: 24, top: 118, bottom: 70 };
   const MARGIN_BOTTOM_PRESETS = 124;
   const MARGIN_BOTTOM_REPETITIONS = 150;
+  // A distribution chart grows with its rows, within min and max - but
+  // never so little that a row's name, 12 px high, meets the next one's.
+  const RIDGE_HEIGHT = { min: 360, max: 1400, perUnit: 95, leastPerUnit: 26 };
+  // Between the legend and the names of the lines above the first row.
+  const RIDGE_LEGEND_GAP = 26;
   // Between the repetition columns of one preset and those of the next.
   const PRESET_GAP = 0.6;
 
@@ -441,12 +457,15 @@ const diagrams = (() => {
         one.usecase === usecase.id && presets.includes(one.ablation));
       const count = (verdict) => mine.filter((one) => one.verdict === verdict).length;
       const { slow, fast } = usecase.references;
+      const dataset = (usecase.bounds || {}).dataset_time;
       return {
         cells: [
           { node: el("code", { title: usecase.title }, shortName(usecase.id)) },
           { value: `${duration(slow.time_s)} · ${megabytes(slow.peak_memory_bytes)}` },
           { value: `${duration(fast.time_s)} · ${megabytes(fast.peak_memory_bytes)}` },
           { value: times(fast.values.speedup) },
+          { value: dataset ? duration(dataset.slow.time_s) : "-" },
+          { value: dataset ? duration(dataset.fast.time_s) : "-" },
           { value: mine.length },
           { value: count("correct") },
           { value: count("wrong") },
@@ -463,6 +482,8 @@ const diagrams = (() => {
           { label: "human slow", num: true },
           { label: "human fast", num: true },
           { label: "human speedup", num: true },
+          { label: "slowest in dataset", num: true },
+          { label: "fastest in dataset", num: true },
           { label: "suggestions", num: true },
           { label: "correct", num: true },
           { label: "wrong answer", num: true },
@@ -487,7 +508,7 @@ const diagrams = (() => {
   // Where everything sits on the x axis: a group per usecase, and inside it
   // a slot per chosen preset, per preset and repetition, or one slot when
   // the presets are pooled. A slot's offset is its x inside the group.
-  function geometryOf(data) {
+  function geometryOf(data, options = {}) {
     const usecases = data.usecases.filter((usecase) => usecase.verified);
     const presets = chosenPresets(data);
     const mode = view.columns;
@@ -507,7 +528,7 @@ const diagrams = (() => {
         })));
     }
     const width = slots[slots.length - 1].offset;
-    const gap = mode === "pooled" ? 0.7 : 1.5;
+    const gap = options.gap ?? (mode === "pooled" ? 0.7 : 1.5);
     const groups = usecases.map((usecase, index) => {
       const start = index * (width + 1 + gap);
       return { usecase, start, end: start + width };
@@ -551,7 +572,7 @@ const diagrams = (() => {
     const measured = data.suggestions.filter((one) =>
       one.verdict !== "failed" &&
       geometry.presets.includes(one.ablation) &&
-      Number.isFinite(one.values[metric.id]));
+      Number.isFinite(valueOf(one, metric)));
     if (view.variant === "all") {
       return view.wrong ? measured : measured.filter((one) => one.verdict === "correct");
     }
@@ -561,7 +582,7 @@ const diagrams = (() => {
     for (const one of measured) {
       if (one.verdict !== "correct") continue;
       const held = best.get(one.reviewer_run_id);
-      if (!held || one.values[metric.id] > held.values[metric.id]) {
+      if (!held || valueOf(one, metric) > valueOf(held, metric)) {
         best.set(one.reviewer_run_id, one);
       }
     }
@@ -600,54 +621,90 @@ const diagrams = (() => {
   }
 
   function figureOf(metric, data) {
+    if (metric.orientation === "horizontal") return ridgeFigure(metric, data);
     const geometry = geometryOf(data);
     const points = pointsOf(metric, data, geometry).filter((point) => {
       const x = geometry.position(point);
       return x !== null && x >= 0;
     });
     const placed = spread(points, data, geometry);
+    const labels = directLabels(metric, data, geometry);
+    // Over a distribution, the wave takes the band's place: the band says
+    // where the humans' extremes are, the wave where the humans are.
+    const background = metric.values
+      ? densityTraces(metric, data, geometry, "centred")
+      : [corridorTrace(metric, geometry)];
     const traces = [
-      corridorTrace(metric, geometry),
-      referenceTrace("slow", metric, geometry),
-      referenceTrace("fast", metric, geometry),
+      ...background,
+      referenceTrace("slow", metric, data, geometry),
+      referenceTrace("fast", metric, data, geometry),
       suggestionTrace("wrong", points, placed, metric),
       suggestionTrace("correct", points, placed, metric),
-      directLabelTrace(metric, geometry),
+      labels.trace,
     ].filter(Boolean);
     return {
       traces,
-      layout: layoutOf(metric, data, geometry),
-      config: {
-        responsive: true,
-        displaylogo: false,
-        // The camera saves a PNG at three times the screen size; the SVG
-        // button beside it is the one format Plotly's camera does not offer.
-        modeBarButtons: [
-          [
-            "toImage",
-            {
-              name: "Download plot as an svg",
-              icon: SVG_ICON,
-              click: (plot) => exportChart(plot, metric, data, "svg"),
-            },
-          ],
-          ["zoom2d", "pan2d"],
-          ["zoomIn2d", "zoomOut2d", "resetScale2d"],
-        ],
-        toImageButtonOptions: { format: "png", scale: 3, filename: fileName(metric, data) },
-      },
+      layout: layoutOf(metric, data, geometry, labels),
+      config: configOf(metric, data),
     };
   }
 
-  // The band between the two humans of each pair: what a suggestion has to
-  // land inside to be faster than the human slow submission and no faster
-  // than a person managed.
+  function configOf(metric, data) {
+    return {
+      responsive: true,
+      displaylogo: false,
+      // The camera saves a PNG at three times the screen size; the SVG
+      // button beside it is the one format Plotly's camera does not offer.
+      modeBarButtons: [
+        [
+          "toImage",
+          {
+            name: "Download plot as an svg",
+            icon: SVG_ICON,
+            click: (plot) => exportChart(plot, metric, data, "svg"),
+          },
+        ],
+        ["zoom2d", "pan2d"],
+        ["zoomIn2d", "zoomOut2d", "resetScale2d"],
+      ],
+      toImageButtonOptions: { format: "png", scale: 3, filename: fileName(metric, data) },
+    };
+  }
+
+  // A chart drawn over a distribution shows another chart's values, and
+  // names it in `values`.
+  function valueKey(metric) {
+    return metric.values || metric.id;
+  }
+
+  function valueOf(program, metric) {
+    return program.values[valueKey(metric)];
+  }
+
+  // The two programs a chart is drawn between, for one usecase: the pair's
+  // two humans, or the dataset's extremes - the metric names which.
+  function boundsOf(usecase, metric) {
+    return (usecase.bounds || {})[metric.bounds || "pair"] || null;
+  }
+
+  function boundValue(usecase, metric, kind) {
+    const bounds = boundsOf(usecase, metric);
+    return bounds ? valueOf(bounds[kind], metric) : null;
+  }
+
+  function boundWords(metric, data) {
+    return data.bounds[metric.bounds || "pair"];
+  }
+
+  // The band between the two bounds of each usecase: for the pair, what a
+  // suggestion has to land inside to be faster than the human slow
+  // submission and no faster than a person managed.
   function corridorTrace(metric, geometry) {
     const x = [];
     const y = [];
     for (const group of geometry.groups) {
-      const slow = group.usecase.references.slow.values[metric.id];
-      const fast = group.usecase.references.fast.values[metric.id];
+      const slow = boundValue(group.usecase, metric, "slow");
+      const fast = boundValue(group.usecase, metric, "fast");
       if (!Number.isFinite(slow) || !Number.isFinite(fast)) continue;
       const left = group.start - 0.45;
       const right = group.end + 0.45;
@@ -668,21 +725,149 @@ const diagrams = (() => {
     };
   }
 
-  // A reference is a boundary, not a point: a line across its usecase's
-  // group, capped at both ends.
-  function referenceTrace(kind, metric, geometry) {
-    const name = kind === "slow" ? "human slow submission" : "human fast submission";
+  // The dataset's submissions as a wave over each usecase's group: the
+  // wider it is at a value, the more of them run at that speed. A kernel
+  // density over the logarithm of the value - the axis is logarithmic, and
+  // a fixed kernel there treats ×2 and ×20 alike - with Silverman's
+  // bandwidth, cut at the slowest and the fastest submission so that it
+  // ends on the two lines. Every wave is as wide at its peak as its group:
+  // the shape is compared, not the number of submissions, which the hover
+  // gives. "centred" spreads it both ways from the group's middle, a
+  // violin; "standing" raises it from the group's far edge, which a
+  // chart on its side shows as the floor of the row.
+  function densityTraces(metric, data, geometry, shape) {
+    const worse = boundWords(metric, data).worse;
+    const wave = { x: [], y: [], customdata: [] };
+    const median = { x: [], y: [], customdata: [] };
+    for (const group of geometry.groups) {
+      const values = ((group.usecase.distributions || {})[valueKey(metric)] || [])
+        .filter((value) => Number.isFinite(value) && value > 0);
+      if (!values.length) continue;
+      const outline = densityOf(values);
+      const name = shortName(group.usecase.id);
+      let along;
+      let back;
+      if (shape === "standing") {
+        // The rows read top down, so a row's floor is its largest position.
+        const floor = group.end + 0.45;
+        const reach = 0.92 * (group.end - group.start + 0.9);
+        along = outline.map((point) => [floor - point.width * reach, point]);
+        back = outline.slice().reverse().map((point) => [floor, point]);
+      } else {
+        const centre = (group.start + group.end) / 2;
+        const reach = (group.end - group.start) / 2 + 0.45;
+        along = outline.map((point) => [centre + point.width * reach, point]);
+        back = outline.slice().reverse()
+          .map((point) => [centre - point.width * reach, point]);
+      }
+      for (const [position, point] of [...along, ...back, along[0]]) {
+        wave.x.push(position);
+        wave.y.push(point.value);
+        wave.customdata.push([name, values.length, worseShare(values, point.value)]);
+      }
+      wave.x.push(null);
+      wave.y.push(null);
+      wave.customdata.push(null);
+      const middle = values[Math.floor(values.length / 2)];
+      median.x.push(group.start - 0.45, group.end + 0.45, null);
+      median.y.push(middle, middle, null);
+      median.customdata.push([name, values.length], [name, values.length], null);
+    }
+    if (!wave.x.length) return [];
+    const valueHover = `%{y:${metric.hover_format}}${metric.suffix}`;
+    return [
+      {
+        type: "scatter",
+        mode: "lines",
+        name: "accepted submissions, density",
+        legendrank: 5,
+        ...wave,
+        fill: "toself",
+        fillcolor: COLOURS.density,
+        line: { color: COLOURS.densityEdge, width: 1 },
+        hoveron: "points",
+        hovertemplate:
+          `<b>%{customdata[0]}</b><br>${valueHover}: ` +
+          `%{customdata[2]:.0%} of %{customdata[1]} accepted submissions ${worse}` +
+          "<extra></extra>",
+      },
+      {
+        type: "scatter",
+        mode: "lines",
+        name: "median of accepted submissions",
+        legendrank: 6,
+        ...median,
+        line: { color: COLOURS.muted, width: 1.5, dash: "dash" },
+        hovertemplate:
+          `<b>%{customdata[0]}</b><br>median of %{customdata[1]} accepted ` +
+          `submissions: ${valueHover}<extra></extra>`,
+      },
+    ];
+  }
+
+  // The outline of one wave: values from the smallest to the largest, each
+  // with its density as a share of the peak.
+  function densityOf(values) {
+    const logs = values.map(Math.log10);
+    const count = logs.length;
+    const mean = logs.reduce((sum, value) => sum + value, 0) / count;
+    const spread = Math.sqrt(
+      logs.reduce((sum, value) => sum + (value - mean) ** 2, 0) / Math.max(count - 1, 1));
+    const sorted = logs.slice().sort((left, right) => left - right);
+    const quartile = (share) => sorted[Math.floor(share * (count - 1))];
+    const range = (quartile(0.75) - quartile(0.25)) / 1.34;
+    const scale = Math.min(spread, range) || spread || range;
+    const bandwidth = Math.max(0.9 * scale * count ** -0.2, MIN_BANDWIDTH);
+    let low = sorted[0];
+    let high = sorted[count - 1];
+    if (high - low < 2 * bandwidth) {
+      // Nothing to cut at: one value, or a few close ones. The lens is
+      // drawn whole around them.
+      low -= 2 * bandwidth;
+      high += 2 * bandwidth;
+    }
+    const heights = [];
+    for (let step = 0; step <= DENSITY_STEPS; step += 1) {
+      const at = low + ((high - low) * step) / DENSITY_STEPS;
+      let height = 0;
+      for (const value of logs) height += Math.exp(-0.5 * ((at - value) / bandwidth) ** 2);
+      heights.push({ at, height });
+    }
+    const peak = Math.max(...heights.map((one) => one.height)) || 1;
+    return heights.map((one) => ({ value: 10 ** one.at, width: one.height / peak }));
+  }
+
+  // The share of the submissions worse than *value*: every chart is better
+  // when higher, so those below it. Runtime % and Memory %, read off the
+  // wave.
+  function worseShare(sorted, value) {
+    let low = 0;
+    let high = sorted.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (sorted[middle] < value) low = middle + 1;
+      else high = middle;
+    }
+    return low / sorted.length;
+  }
+
+  // A bound is a boundary, not a point: a line across its usecase's group,
+  // capped at both ends.
+  function referenceTrace(kind, metric, data, geometry) {
+    const name = boundWords(metric, data).names[kind];
     const x = [];
     const y = [];
     const customdata = [];
     for (const group of geometry.groups) {
-      const reference = group.usecase.references[kind];
-      const value = reference.values[metric.id];
+      const bounds = boundsOf(group.usecase, metric);
+      const reference = bounds && bounds[kind];
+      const value = reference ? valueOf(reference, metric) : null;
       if (!Number.isFinite(value)) continue;
       const row = [
         shortName(group.usecase.id),
         duration(reference.time_s),
         megabytes(reference.peak_memory_bytes),
+        reference.label ? `CodeNet ${escapeMarkup(reference.label)}<br>` : "",
       ];
       x.push(group.start - 0.45, group.end + 0.45, null);
       y.push(value, value, null);
@@ -705,7 +890,7 @@ const diagrams = (() => {
         line: { color: COLOURS[kind], width: 2.5 },
       },
       hovertemplate:
-        `<b>%{customdata[0]}</b><br>${name}<br>` +
+        `<b>%{customdata[0]}</b><br>${name}<br>%{customdata[3]}` +
         "%{customdata[1]} · %{customdata[2]}<br>" +
         `${metric.title}: <b>%{y:${metric.hover_format}}${metric.suffix}</b><extra></extra>`,
     };
@@ -724,7 +909,7 @@ const diagrams = (() => {
       name,
       legendrank: correct ? 3 : 4,
       x: mine.map((one) => placed.get(one)),
-      y: mine.map((one) => one.values[metric.id]),
+      y: mine.map((one) => valueOf(one, metric)),
       customdata: mine.map((one) => [
         shortName(one.usecase),
         one.ablation,
@@ -760,40 +945,64 @@ const diagrams = (() => {
     };
   }
 
-  // The two boundaries named beside the last group, in ink: the legend says
-  // the same, but a line labelled where it is drawn is read without a trip
-  // to the legend - and the aqua line needs it, being under 3:1 against the
-  // surface. A group whose two lines coincide is labelled wherever it is,
-  // since the line drawn last hides the other.
-  function directLabelTrace(metric, geometry) {
-    const labels = [];
+  // The two bounds named where they are drawn, in ink: the legend says the
+  // same, but a line labelled where it is drawn is read without a trip to
+  // the legend - and the aqua line needs it, being under 3:1 against the
+  // surface. The last group's names stand in the right margin, sized to
+  // them, so that no number of columns can push them off the chart. A group
+  // whose two lines coincide is named beside it wherever it is, since the
+  // line drawn last hides the other.
+  function directLabels(metric, data, geometry) {
+    const words = boundWords(metric, data).labels;
+    const beside = [];
+    const margin = [];
     geometry.groups.forEach((group, index) => {
-      const slow = group.usecase.references.slow.values[metric.id];
-      const fast = group.usecase.references.fast.values[metric.id];
-      const x = group.end + 0.55;
+      const slow = boundValue(group.usecase, metric, "slow");
+      const fast = boundValue(group.usecase, metric, "fast");
+      const last = index === geometry.groups.length - 1;
+      const named = [];
       if (Number.isFinite(slow) && Number.isFinite(fast) && closeTo(slow, fast)) {
-        labels.push({ x, y: slow, text: "slow = fast" });
-      } else if (index === geometry.groups.length - 1) {
-        if (Number.isFinite(slow)) labels.push({ x, y: slow, text: "slow" });
-        if (Number.isFinite(fast)) labels.push({ x, y: fast, text: "fast" });
+        named.push({ y: slow, text: `${words.slow} = ${words.fast}` });
+      } else if (last) {
+        if (Number.isFinite(slow)) named.push({ y: slow, text: words.slow });
+        if (Number.isFinite(fast)) named.push({ y: fast, text: words.fast });
+      }
+      for (const label of named) {
+        (last ? margin : beside).push({ x: group.end + 0.55, ...label });
       }
     });
-    if (!labels.length) return null;
-    return {
-      type: "scatter",
-      mode: "text",
-      x: labels.map((label) => label.x),
-      y: labels.map((label) => label.y),
-      text: labels.map((label) => label.text),
-      textposition: "middle right",
-      textfont: { color: COLOURS.ink, size: 12 },
-      cliponaxis: false,
-      hoverinfo: "skip",
-      showlegend: false,
-    };
+    const trace = beside.length
+      ? {
+          type: "scatter",
+          mode: "text",
+          x: beside.map((label) => label.x),
+          y: beside.map((label) => label.y),
+          text: beside.map((label) => label.text),
+          textposition: "middle right",
+          textfont: { color: COLOURS.ink, size: 12 },
+          cliponaxis: false,
+          hoverinfo: "skip",
+          showlegend: false,
+        }
+      : null;
+    // An annotation on a log axis is placed by the logarithm of its value.
+    const annotations = margin.map((label) => ({
+      x: 1,
+      xref: "paper",
+      xanchor: "left",
+      xshift: 6,
+      y: metric.scale === "log" ? Math.log10(label.y) : label.y,
+      yref: "y",
+      text: escapeMarkup(label.text),
+      showarrow: false,
+      font: { color: COLOURS.ink, size: 12 },
+    }));
+    // About 7 px a character at 12 px, and the shift before them.
+    const width = Math.max(0, ...margin.map((label) => label.text.length)) * 7 + 12;
+    return { trace, annotations, width };
   }
 
-  function layoutOf(metric, data, geometry) {
+  function layoutOf(metric, data, geometry, labels) {
     const byRepetition = geometry.mode === "repetition";
     const manyPresets = geometry.presets.length > 1;
     // The ticks name what the slots are, so the usecases are named above
@@ -810,7 +1019,7 @@ const diagrams = (() => {
     const first = geometry.groups[0];
     const last = geometry.groups[geometry.groups.length - 1];
     // In x units, so that the more columns there are, the more of them the
-    // margin takes: the "fast" and "slow" labels keep their room.
+    // margin takes.
     const span = last.end - first.start;
     const tickvals = [];
     const ticktext = [];
@@ -882,7 +1091,7 @@ const diagrams = (() => {
 
     return {
       height: HEIGHT,
-      margin: { l: MARGIN.left, r: MARGIN.right, t: top, b: bottom },
+      margin: { l: MARGIN.left, r: Math.max(MARGIN.right, labels.width), t: top, b: bottom },
       paper_bgcolor: COLOURS.surface,
       plot_bgcolor: COLOURS.surface,
       font: { family: FONT, size: 12, color: COLOURS.ink },
@@ -912,7 +1121,7 @@ const diagrams = (() => {
         ticktext,
         tickangle: geometry.mode === "preset" && manyPresets ? -40 : 0,
         tickfont: { size: compact ? 10 : 12 },
-        range: [first.start - Math.max(0.8, span * 0.01), last.end + Math.max(1.9, span * 0.045)],
+        range: [first.start - Math.max(0.8, span * 0.01), last.end + Math.max(0.8, span * 0.01)],
         showgrid: false,
         zeroline: false,
         linecolor: COLOURS.axis,
@@ -930,8 +1139,216 @@ const diagrams = (() => {
         linecolor: COLOURS.axis,
         automargin: true,
       },
-      annotations: [...headers, ...presetLabels],
+      annotations: [...headers, ...presetLabels, ...labels.annotations],
       shapes: separators,
+    };
+  }
+
+  // -- distribution charts ----------------------------------------------
+
+  // A distribution chart lies on its side: the value along x, and each
+  // usecase a row whose wave stands on the row's floor. The rows read top
+  // down in the order the other charts read left to right, and inside a row
+  // the suggestions keep their columns, as lines. Built as a column chart
+  // and turned, so that a point means the same on both.
+  function ridgeFigure(metric, data) {
+    const presets = chosenPresets(data);
+    const several = view.columns === "repetition" ||
+      (view.columns === "preset" && presets.length > 1);
+    const geometry = geometryOf(data, { gap: several ? 1.0 : 0.6 });
+    const points = pointsOf(metric, data, geometry).filter((point) => {
+      const position = geometry.position(point);
+      return position !== null && position >= 0;
+    });
+    const placed = spread(points, data, geometry);
+    const traces = [
+      ...densityTraces(metric, data, geometry, "standing"),
+      referenceTrace("slow", metric, data, geometry),
+      referenceTrace("fast", metric, data, geometry),
+      suggestionTrace("wrong", points, placed, metric),
+      suggestionTrace("correct", points, placed, metric),
+    ].filter(Boolean).map(turned);
+    return {
+      traces,
+      layout: ridgeLayoutOf(metric, data, geometry, several),
+      config: configOf(metric, data),
+    };
+  }
+
+  // A column chart's trace on its side: the value moves to x, and what
+  // reads it there follows.
+  function turned(trace) {
+    const result = { ...trace, x: trace.y, y: trace.x };
+    if (result.hovertemplate) {
+      result.hovertemplate = result.hovertemplate.replaceAll("%{y", "%{x");
+    }
+    if (result.marker && result.marker.symbol === "line-ns") {
+      result.marker = { ...result.marker, symbol: "line-ew" };
+    }
+    return result;
+  }
+
+  function ridgeLayoutOf(metric, data, geometry, several) {
+    const byRepetition = geometry.mode === "repetition";
+    const manyPresets = geometry.presets.length > 1;
+    const first = geometry.groups[0];
+    const last = geometry.groups[geometry.groups.length - 1];
+    const units = last.end - first.start + 0.9;
+    const plotHeight = Math.max(
+      Math.min(RIDGE_HEIGHT.max, Math.max(RIDGE_HEIGHT.min, units * RIDGE_HEIGHT.perUnit)),
+      units * RIDGE_HEIGHT.leastPerUnit,
+    );
+    const top = MARGIN.top + RIDGE_LEGEND_GAP;
+    // Room above the first row for the names of its two lines, in units.
+    const above = (26 * units) / (plotHeight - 32);
+    const below = (6 * units) / (plotHeight - 32);
+
+    const slotName = (slot) => {
+      if (!byRepetition) return slot.preset;
+      const repetition = repetitionName(slot.repetition, false);
+      return manyPresets ? `${slot.preset} · ${repetition}` : repetition;
+    };
+    const tickvals = [];
+    const ticktext = [];
+    for (const group of geometry.groups) {
+      if (several) {
+        for (const slot of geometry.slots) {
+          tickvals.push(group.start + slot.offset);
+          ticktext.push(slotName(slot));
+        }
+      } else {
+        tickvals.push((group.start + group.end) / 2);
+        ticktext.push(shortName(group.usecase.id));
+      }
+    }
+    // About 7 px a character at 12 px. With a tick per column the usecase
+    // stands beside its row, upright, left of the ticks.
+    const tickWidth = Math.max(...ticktext.map((one) => String(one).length)) * 7;
+    const left = several ? tickWidth + 46 : tickWidth + 18;
+    const names = several
+      ? geometry.groups.map((group) => ({
+          x: 0,
+          xref: "paper",
+          xanchor: "right",
+          xshift: -(tickWidth + 14),
+          y: (group.start + group.end) / 2,
+          yref: "y",
+          textangle: -90,
+          text: `<b>${shortName(group.usecase.id)}</b>`,
+          showarrow: false,
+          font: { size: 13, color: COLOURS.ink },
+        }))
+      : [];
+
+    // The two lines named above the first row, and above any row whose two
+    // lines coincide, since the one drawn last hides the other.
+    const words = boundWords(metric, data).labels;
+    const lineNames = [];
+    geometry.groups.forEach((group, index) => {
+      const slow = boundValue(group.usecase, metric, "slow");
+      const fast = boundValue(group.usecase, metric, "fast");
+      const named = [];
+      if (Number.isFinite(slow) && Number.isFinite(fast) && closeTo(slow, fast)) {
+        named.push({ value: slow, text: `${words.slow} = ${words.fast}` });
+      } else if (index === 0) {
+        if (Number.isFinite(slow)) named.push({ value: slow, text: words.slow });
+        if (Number.isFinite(fast)) named.push({ value: fast, text: words.fast });
+      }
+      for (const label of named) {
+        lineNames.push({
+          x: metric.scale === "log" ? Math.log10(label.value) : label.value,
+          xref: "x",
+          y: group.start - 0.45,
+          yref: "y",
+          yanchor: "bottom",
+          yshift: 2,
+          text: escapeMarkup(label.text),
+          showarrow: false,
+          font: { size: 12, color: COLOURS.ink },
+        });
+      }
+    });
+
+    const separators = geometry.groups.slice(1).map((group, index) => ridgeSeparator(
+      (geometry.groups[index].end + group.start) / 2,
+      several ? COLOURS.axis : COLOURS.separator,
+    ));
+    if (several) {
+      for (const group of geometry.groups) {
+        geometry.slots.slice(1).forEach((slot, index) => {
+          const before = geometry.slots[index];
+          separators.push(ridgeSeparator(
+            group.start + (before.offset + slot.offset) / 2,
+            COLOURS.separator,
+            before.preset === slot.preset ? "dot" : "solid",
+          ));
+        });
+      }
+    }
+    const subtitle = `${data.run} · ${viewSummary(data)}`;
+
+    return {
+      height: plotHeight + top + 60,
+      margin: { l: left, r: MARGIN.right + 16, t: top, b: 60 },
+      paper_bgcolor: COLOURS.surface,
+      plot_bgcolor: COLOURS.surface,
+      font: { family: FONT, size: 12, color: COLOURS.ink },
+      title: {
+        text: `<b>${metric.title}</b><br>` +
+          `<span style="font-size:12px;color:${COLOURS.muted}">${escapeMarkup(subtitle)}</span>`,
+        x: 0,
+        xref: "paper",
+        xanchor: "left",
+        y: 1,
+        yref: "container",
+        yanchor: "top",
+        pad: { t: 14 },
+        font: { size: 15 },
+      },
+      legend: {
+        orientation: "h",
+        x: 0,
+        xanchor: "left",
+        y: 1 + RIDGE_LEGEND_GAP / plotHeight,
+        yanchor: "bottom",
+        font: { size: 12, color: COLOURS.ink },
+      },
+      hoverlabel: { bgcolor: COLOURS.surface, bordercolor: COLOURS.axis, font: { color: COLOURS.ink } },
+      xaxis: {
+        type: metric.scale,
+        title: { text: metric.axis, font: { size: 12, color: COLOURS.muted } },
+        dtick: metric.scale === "log" ? "D2" : undefined,
+        ticksuffix: metric.suffix,
+        gridcolor: COLOURS.grid,
+        zeroline: false,
+        linecolor: COLOURS.axis,
+      },
+      yaxis: {
+        tickvals,
+        ticktext,
+        // From the floor of the last row up to the top of the first: the
+        // rows read top down.
+        range: [last.end + 0.45 + below, first.start - 0.45 - above],
+        showgrid: false,
+        zeroline: false,
+        ticks: "",
+        automargin: false,
+      },
+      annotations: [...names, ...lineNames],
+      shapes: separators,
+    };
+  }
+
+  function ridgeSeparator(y, color, dash = "solid") {
+    return {
+      type: "line",
+      xref: "paper",
+      yref: "y",
+      x0: 0,
+      x1: 1,
+      y0: y,
+      y1: y,
+      line: { color, width: 1, dash },
     };
   }
 
@@ -974,21 +1391,22 @@ const diagrams = (() => {
   // The page as it is now - presets, modes and all - with only the ticked
   // charts, and only their values in the data it carries.
   function exportPage(data) {
-    const kept = new Set(exportedMetrics(data).map((metric) => metric.id));
+    const kept = new Set(exportedMetrics(data).map(valueKey));
     const only = (values) => Object.fromEntries(
       Object.entries(values).filter(([id]) => kept.has(id)));
     const place = (program) => ({ ...program, values: only(program.values) });
+    const placeBoth = (both) => both && { slow: place(both.slow), fast: place(both.fast) };
     return diagramExport.page({
       data: {
         ...data,
-        metrics: data.metrics.filter((metric) => kept.has(metric.id)),
-        usecases: data.usecases.map((usecase) => (usecase.references
+        metrics: exportedMetrics(data),
+        usecases: data.usecases.map((usecase) => (usecase.verified
           ? {
               ...usecase,
-              references: {
-                slow: place(usecase.references.slow),
-                fast: place(usecase.references.fast),
-              },
+              references: placeBoth(usecase.references),
+              bounds: Object.fromEntries(Object.entries(usecase.bounds || {})
+                .map(([id, both]) => [id, placeBoth(both)])),
+              distributions: only(usecase.distributions || {}),
             }
           : usecase)),
         suggestions: data.suggestions.map(place),

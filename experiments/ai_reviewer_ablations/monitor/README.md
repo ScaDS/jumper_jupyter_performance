@@ -31,7 +31,7 @@ JSON crosses the network.
 | Inputs | Which context sources each preset had, the usecases with their reference facts, and the files the run used |
 | Shards | The pass grid, coloured by state or by the job that owns it, and a row per shard with its queue state |
 | Results → Tables | Where the output went, a comparison across runs, the metric table, and judge coverage |
-| Results → Diagrams | Every verified program of the run between the two humans of its pair - one chart per metric (Speedup, Memory reduction, Runtime %, Memory %, Share of the human speedup), all usecases on each |
+| Results → Diagrams | Every verified program of the run between two bounds - one chart per metric, all usecases on each. Pairwise Speedup and Pairwise Memory reduction are drawn between the two humans of the pair; Dataset-wide Speedup and Dataset-wide Memory reduction between the slowest and fastest (most and least memory) accepted CodeNet submission of the problem that answered correctly, each also as "distribution" - the same points over a wave whose width is how many of those submissions run at that speed (a kernel density over the log of the value, as wide at its peak in every usecase), with their median dashed, and once more "horizontal" - the value along x, a row per usecase, the wave standing on the row, the presets and repetitions as lines inside it; Runtime %, Memory % and Share of the human speedup with the pair's two humans as their lines |
 
 The open tab and the run live in the address -
 `http://localhost:8765/?run=ecco_paper_pilot#results/diagrams` opens that

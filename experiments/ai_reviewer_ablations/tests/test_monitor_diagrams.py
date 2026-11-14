@@ -301,7 +301,82 @@ def test_every_chart_is_better_when_higher(tmp_path):
     )
     heavy_point, lean_point = diagrams.read_diagrams(run)["suggestions"]
     for metric in diagrams.METRICS:
-        lean = lean_point["values"][metric["id"]]
-        heavy = heavy_point["values"][metric["id"]]
+        key = metric.get("values", metric["id"])
+        lean = lean_point["values"][key]
+        heavy = heavy_point["values"][key]
         assert lean is not None and heavy is not None and not math.isnan(lean)
         assert lean >= heavy, metric["id"]
+
+
+def test_the_dataset_bounds_are_its_slowest_and_fastest_correct_submissions(
+    tmp_path,
+):
+    # 1, 4 and 8 s answered correctly. The timeout has no time to be the
+    # slowest with, and the 0.5 s wrong answer and the crash are no solution.
+    run = _run(tmp_path)
+    _references(run)
+    _review(
+        run,
+        "abc12345",
+        [_measurement("1", 2.0)],
+    )
+    found = diagrams.read_diagrams(run)
+    bounds = found["usecases"][0]["bounds"]["dataset_time"]
+    assert (bounds["slow"]["time_s"], bounds["fast"]["time_s"]) == (8.0, 1.0)
+    assert bounds["slow"]["label"] == "s3"
+    assert bounds["fast"]["values"]["dataset_speedup"] == pytest.approx(8.0)
+    point = found["suggestions"][0]["values"]
+    assert point["dataset_speedup"] == pytest.approx(4.0)
+    # The pairwise chart of the same program is drawn against its own pair.
+    assert point["speedup"] == pytest.approx(10.0)
+
+
+def test_a_dataset_with_no_correct_submission_has_no_bounds(tmp_path):
+    run = _run(tmp_path)
+    path = _references(run) / "references.json"
+    body = json.loads(path.read_text(encoding="utf-8"))
+    body["population"] = [_did_not_run("s1", "failed")]
+    path.write_text(json.dumps(body), encoding="utf-8")
+    _review(
+        run,
+        "abc12345",
+        [_measurement("1", 2.0)],
+    )
+    found = diagrams.read_diagrams(run)
+    assert found["usecases"][0]["bounds"]["dataset_time"] is None
+    assert found["suggestions"][0]["values"]["dataset_speedup"] is None
+    assert found["suggestions"][0]["values"]["speedup"] == pytest.approx(10.0)
+
+
+def test_every_chart_names_bounds_the_page_knows(tmp_path):
+    found = diagrams.read_diagrams(_run(tmp_path))
+    for metric in found["metrics"]:
+        assert metric["bounds"] in found["bounds"], metric["id"]
+
+
+def test_the_distribution_is_every_correct_submission_on_the_dataset_chart(
+    tmp_path,
+):
+    # The 1, 4 and 8 s submissions against the slowest of them; the timeout,
+    # the wrong answer and the crash are not on it, as they bound nothing.
+    run = _run(tmp_path)
+    _references(run)
+    usecase = diagrams.read_diagrams(run)["usecases"][0]
+    assert usecase["distributions"]["dataset_speedup"] == [1.0, 2.0, 8.0]
+    assert usecase["distributions"]["dataset_memory_reduction"] == [1.0] * 3
+
+
+def test_a_chart_over_a_distribution_draws_values_that_exist(tmp_path):
+    run = _run(tmp_path)
+    _references(run)
+    _review(
+        run,
+        "abc12345",
+        [_measurement("1", 2.0)],
+    )
+    found = diagrams.read_diagrams(run)
+    point = found["suggestions"][0]
+    for metric in found["metrics"]:
+        if "values" in metric:
+            assert metric["values"] in point["values"], metric["id"]
+            assert metric["values"] in found["usecases"][0]["distributions"]
