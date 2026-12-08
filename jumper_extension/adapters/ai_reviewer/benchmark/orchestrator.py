@@ -19,6 +19,7 @@ from jumper_extension.adapters.ai_reviewer.benchmark.models import (
     INVALID_SYNTAX,
     MISSING_RESULTS,
     OK,
+    TOO_FAST_TO_TIME,
     AttemptRecord,
     BenchmarkResult,
     RunOutcome,
@@ -647,7 +648,7 @@ class BenchmarkOrchestrator:
             attempts=candidate.attempts,
             duration_s=duration,
             metrics=metrics,
-            speedup=round(baseline_duration / duration, 2) if duration else None,
+            speedup=speedup_of(baseline_duration, duration),
             correctness=correctness,
             differing_names=differing,
             missing_names=missing,
@@ -694,6 +695,18 @@ def _baseline_failure(outcome: RunOutcome) -> str:
     )
 
 
+def speedup_of(baseline_duration: float, duration: float) -> float | None:
+    """Baseline time over variant time; None when either is below timer resolution.
+
+    Two decimals read well around 1x, but a variant over 200x slower would round
+    to 0.0 and lose its verdict, so small ratios keep two significant digits.
+    """
+    if not duration or not baseline_duration:
+        return None
+    ratio = baseline_duration / duration
+    return round(ratio, 2) if ratio >= 0.01 else float(f"{ratio:.2g}")
+
+
 def _last_line(error: str) -> str:
     """The exception line of a traceback - the part worth putting in a sentence."""
     lines = [line.strip() for line in (error or "").splitlines() if line.strip()]
@@ -707,7 +720,9 @@ def _walls(outcomes: list[RunOutcome]) -> list[float]:
 def _summarize(verdict: BenchmarkResult) -> str:
     """The one-line gist of a measured variant, for the progress log."""
     parts = [f"{verdict.duration_s}s"]
-    if verdict.speedup:
+    if verdict.duration_s == 0:
+        parts.append(TOO_FAST_TO_TIME.lower())
+    elif verdict.speedup:
         parts.append(
             f"{verdict.speedup}x faster" if verdict.speedup >= 1
             else f"{round(1 / verdict.speedup, 2)}x slower"

@@ -7,6 +7,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from jumper_extension.adapters.ai_reviewer.agent.state import OptimizationState, original_code
 from jumper_extension.adapters.ai_reviewer.benchmark import fingerprint
+from jumper_extension.adapters.ai_reviewer.benchmark.models import TOO_FAST_TO_TIME
 from jumper_extension.core.messages import (
     EXTENSION_INFO_MESSAGES,
     ExtensionInfoCode,
@@ -110,7 +111,7 @@ def verdict_of(state: OptimizationState, index: int) -> dict | None:
     if result.attempts > 1:
         notes.append(f"repaired after {result.attempts - 1} failed attempt(s)")
 
-    headline, slower = _headline(result.speedup)
+    headline, slower = _headline(result.duration_s, result.speedup)
     if slower and tone == "good":
         tone = "warn"
     return {
@@ -121,9 +122,13 @@ def verdict_of(state: OptimizationState, index: int) -> dict | None:
     }
 
 
-def _headline(speedup: float | None) -> tuple[str, bool]:
+def _headline(duration_s: float, speedup: float | None) -> tuple[str, bool]:
+    if duration_s == 0:
+        return TOO_FAST_TO_TIME, False
     if not speedup:
-        return "Measured", False
+        # Only a baseline below timer resolution leaves a timed variant without
+        # a ratio.
+        return "Baseline too fast to time", False
     if speedup >= 1:
         return f"{speedup}x faster", False
     return f"{round(1 / speedup, 2)}x slower", True

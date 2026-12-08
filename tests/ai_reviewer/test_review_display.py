@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 from jumper_extension.adapters.ai_reviewer.agent.state import Suggestion, empty_state
 from jumper_extension.adapters.ai_reviewer.benchmark.models import FAILED, OK, BenchmarkResult
+from jumper_extension.adapters.ai_reviewer.benchmark.orchestrator import speedup_of
 from jumper_extension.adapters.ai_reviewer.ui.review_display import (
     AIReviewDisplayer,
     verdict_line,
@@ -68,6 +69,40 @@ def test_a_slower_variant_is_reported_as_slower():
 
     assert verdict["headline"] == "2.0x slower"
     assert verdict["tone"] == "warn"
+
+
+def test_a_variant_hundreds_of_times_slower_still_reads_as_slower():
+    state = _state(**{
+        "1": BenchmarkResult(
+            label="1",
+            status=OK,
+            duration_s=1600.0,
+            speedup=speedup_of(4.0, 1600.0),
+            correctness="match",
+        )
+    })
+
+    verdict = verdict_of(state, 1)
+
+    assert verdict["headline"] == "400.0x slower"
+    assert verdict["tone"] == "warn"
+
+
+def test_a_variant_below_timer_resolution_reads_as_too_fast_to_time():
+    state = _state(**{
+        "1": BenchmarkResult(
+            label="1",
+            status=OK,
+            duration_s=0.0,
+            speedup=speedup_of(4.0, 0.0),
+            correctness="match",
+        )
+    })
+
+    verdict = verdict_of(state, 1)
+
+    assert verdict["headline"] == "Too fast to time"
+    assert verdict["tone"] == "good"
 
 
 def test_an_unverifiable_result_is_flagged_without_calling_it_wrong():

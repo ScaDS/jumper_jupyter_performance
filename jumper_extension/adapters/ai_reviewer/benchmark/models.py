@@ -10,6 +10,10 @@ TIMEOUT = "timeout"
 INVALID_SYNTAX = "invalid_syntax"
 MISSING_RESULTS = "missing_results"
 
+# Verdict for a variant whose median run rounds to zero at the timer's 1 us
+# resolution: faster than can be measured, so no ratio to the baseline exists.
+TOO_FAST_TO_TIME = "Too fast to time"
+
 
 @dataclasses.dataclass
 class RunOutcome:

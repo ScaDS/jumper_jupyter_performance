@@ -62,6 +62,8 @@ card reports a verdict instead of a promise.
 | Verdict | Meaning |
 |---|---|
 | `3.4x faster` / `1.2x slower` | Median duration against the original's, both shown next to it. |
+| `Too fast to time` | The option's median run is below the timer's 1 µs resolution, so there is no ratio to show. |
+| `Baseline too fast to time` | The original cell is below 1 µs, so no option can be compared with it. |
 | `results differ from the original (…) - the speedup is unearned` | It got fast by computing something else. Named bindings say which. |
 | `results could not be compared` | It ran, but nothing comparable could be captured — treat the speedup as unverified. |
 | `it no longer binds X, so its results could not be compared` | Same verdict, with the reason: the rewrite stopped producing something the original produced. If `X` is the cell's result, the speedup is meaningless; if it is a constant that moved into a function, say so with `--result-names`. |
