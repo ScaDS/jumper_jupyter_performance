@@ -14,15 +14,17 @@ repetitions: 1
 suggestion_count: 1
 
 # MiniMax-M3, the pilot's model, is no longer served on llm.scads.ai. Its
-# successor, with the sampling and reasoning effort its model card
-# recommends (huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash). The template
-# reads reasoning_effort, not enable_thinking, so the latter is not sent.
+# successor, with the sampling its model card recommends
+# (huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash). The template reads
+# reasoning_effort, not enable_thinking, so the latter is not sent. The
+# effort is medium: at high, and with none set, Suggest and Fix often spent
+# the whole 16000-token budget on reasoning in smoke runs and returned nothing.
 llm:
   model: MiniMaxAI/MiniMax-M3.1-Flash
   enable_thinking: null
   extra_body:
     chat_template_kwargs:
-      reasoning_effort: high
+      reasoning_effort: medium
 
 sampling:
   temperature: 1.0
