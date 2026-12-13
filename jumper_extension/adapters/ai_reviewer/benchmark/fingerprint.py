@@ -5,14 +5,18 @@ Signatures are statistical (shape/dtype/mean/std/min/max), never exact hashes:
 reordering a sum - which is what vectorising *does* - changes the last bits of a
 float, so byte equality would flag every honest optimization as wrong.
 
-A value this cannot summarise - a list, a dict, an object - has no signature
-at all, and a cell whose result is one of those is verified by whatever else
-it binds. Where that matters, the cell's result is named with
-``ai.benchmark.result_names`` and the usecase provides a summarisable one
-alongside it; see the ECCO payload cells, which bind a checksum next to their
-list of answers for exactly this reason.
+A list or tuple of strings is the exception: it is what a program that prints
+its answers leaves behind (the ECCO payload cells collect one output per
+input in ``answers``), and text has no rounding to forgive. It is compared
+exactly, token by token, so that only whitespace may differ - the same rule
+the ECCO calibration applies to the slow and fast programs.
+
+A value this cannot summarise - a dict, an object, a list of anything else -
+has no signature at all, and a cell whose result is one of those is verified
+by whatever else it binds.
 """
 import ast
+import hashlib
 import json
 import math
 
@@ -63,6 +67,8 @@ def fingerprint(value) -> dict | None:
         return {"kind": "scalar", "value": float(value)}
     if isinstance(value, str):
         return {"kind": "text", "len": len(value)}
+    if isinstance(value, (list, tuple)) and all(isinstance(item, str) for item in value):
+        return _text_sequence_fingerprint(value)
     if hasattr(value, "columns") and hasattr(value, "shape"):
         return {
             "kind": "frame",
@@ -70,6 +76,16 @@ def fingerprint(value) -> dict | None:
             "columns": [str(column) for column in value.columns][:50],
         }
     return _array_fingerprint(value)
+
+
+def _text_sequence_fingerprint(items) -> dict:
+    """Length and digest of *items*, each reduced to its whitespace-separated
+    tokens: a trailing newline or a different separator is not a wrong answer."""
+    digest = hashlib.sha1()
+    for item in items:
+        digest.update(" ".join(item.split()).encode("utf-8"))
+        digest.update(b"\0")
+    return {"kind": "text_sequence", "len": len(items), "sha1": digest.hexdigest()}
 
 
 def _array_fingerprint(value) -> dict | None:
@@ -132,6 +148,9 @@ def compare(baseline: dict | None, variant: dict | None, rel_tol: float = REL_TO
         return _compare_numbers(baseline["value"], variant["value"], rel_tol)
     if kind == "text":
         return MATCH if baseline["len"] == variant["len"] else DIFFERS
+    if kind == "text_sequence":
+        same = baseline["len"] == variant["len"] and baseline["sha1"] == variant["sha1"]
+        return MATCH if same else DIFFERS
     if kind == "frame":
         same = (
             baseline["shape"] == variant["shape"]
@@ -187,6 +206,8 @@ def _describe(print_: dict | None) -> str:
         return f"{print_['value']}"
     if kind == "text":
         return f"text of {print_['len']} chars"
+    if kind == "text_sequence":
+        return f"{print_['len']} strings, sha1 {print_['sha1'][:12]}"
     if kind == "frame":
         return f"dataframe {print_['shape']}, columns {print_['columns']}"
     stats = " ".join(

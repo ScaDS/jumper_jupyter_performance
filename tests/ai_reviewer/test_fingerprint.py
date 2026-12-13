@@ -141,12 +141,24 @@ def test_compare_all_is_unverified_when_nothing_is_summarisable():
     assert fp.compare_all({"f": None, "g": None}, {}) == (fp.UNVERIFIED, [], [])
 
 
-def test_a_list_has_no_signature_so_the_cell_needs_another_output():
-    # Why the ECCO payload cells bind a checksum next to their answers: the
-    # list itself carries no signal, and a name with no baseline signature is
-    # skipped rather than dragging the verdict down.
-    assert fp.fingerprint(["12", "34"]) is None
-    assert fp.compare_all({"answers": None}, {"answers": None}) == (fp.UNVERIFIED, [], [])
+def test_a_list_of_answers_is_compared_token_by_token():
+    # The ECCO payload cells leave one printed output per input in answers.
+    baseline = {"answers": fp.fingerprint(["Yes\n", "1 2 3\n"])}
+
+    same = {"answers": fp.fingerprint(["Yes", "1  2\n3"])}
+    assert fp.compare_all(baseline, same) == (fp.MATCH, [], [])
+
+    wrong = {"answers": fp.fingerprint(["No\n", "1 2 3\n"])}
+    assert fp.compare_all(baseline, wrong) == (fp.DIFFERS, ["answers"], [])
+
+    fewer = {"answers": fp.fingerprint(["Yes\n"])}
+    assert fp.compare_all(baseline, fewer) == (fp.DIFFERS, ["answers"], [])
+
+
+def test_a_list_of_anything_else_has_no_signature():
+    assert fp.fingerprint([1.0, 2.0]) is None
+    assert fp.fingerprint(["a", 1]) is None
+    assert fp.compare_all({"x": None}, {"x": None}) == (fp.UNVERIFIED, [], [])
 
 
 def test_describe_missing_results_tells_the_model_to_call_its_function():
