@@ -121,3 +121,34 @@ def test_the_protocol_keeps_perf_series_and_hands_that_to_the_kernel():
     )
 
     assert "'keep_perf_series': True" in cell
+
+
+def test_the_protocol_hands_the_suggestion_count_to_the_kernel():
+    assert ProtocolConfig().suggestion_count is None
+
+    cell = bootstrap_cell(
+        run_directory="/tmp/run",
+        usecase="usecase",
+        ablation="base",
+        ablation_family="context",
+        repetition=0,
+        suite="suite",
+        run_id="run",
+        suggestion_count=1,
+    )
+
+    assert "'suggestion_count': 1" in cell
+
+
+def test_bootstrap_sets_the_suggestion_count(tmp_path, monkeypatch):
+    from jumper_extension.config.loader import load_config
+
+    from jumper_ablations.runtime import session
+
+    suggestions = load_config().ai.suggestions
+    monkeypatch.setattr(suggestions, "count", suggestions.count)
+    monkeypatch.setattr(session.AblationSession, "install", lambda self: None)
+
+    session.bootstrap(run_directory=str(tmp_path), usecase="u", ablation="base", suggestion_count=1)
+
+    assert load_config().ai.suggestions.count == 1

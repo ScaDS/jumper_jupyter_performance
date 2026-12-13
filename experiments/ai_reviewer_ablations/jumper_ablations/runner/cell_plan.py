@@ -154,6 +154,7 @@ def bootstrap_cell(
     sampling: dict | None = None,
     timeout_factor: float | None = None,
     keep_perf_series: bool | None = None,
+    suggestion_count: int | None = None,
 ) -> str:
     arguments = _python_literal(
         {
@@ -167,6 +168,7 @@ def bootstrap_cell(
             "sampling": dict(sampling or {}),
             "timeout_factor": timeout_factor,
             "keep_perf_series": keep_perf_series,
+            "suggestion_count": suggestion_count,
         }
     )
     return (

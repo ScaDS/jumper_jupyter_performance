@@ -430,6 +430,7 @@ def bootstrap(
     sampling: dict | None = None,
     timeout_factor: float | None = None,
     keep_perf_series: bool | None = None,
+    suggestion_count: int | None = None,
 ) -> None:
     """Open the kernel's session and install the observers."""
     global _SESSION
@@ -443,6 +444,9 @@ def bootstrap(
         benchmark.timeout_factor = timeout_factor
     if keep_perf_series is not None:
         benchmark.keep_perf_series = keep_perf_series
+    # Suggest reads the count per call, for its prompt and for its schema.
+    if suggestion_count is not None:
+        load_config().ai.suggestions.count = suggestion_count
     _SESSION = AblationSession(
         run_directory=Path(run_directory),
         usecase=usecase,

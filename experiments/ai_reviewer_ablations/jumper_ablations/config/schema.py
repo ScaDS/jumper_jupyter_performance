@@ -154,6 +154,10 @@ class ProtocolConfig(BaseModel):
     # the disk.
     keep_benchmark_workdirs: bool = False
     level: str = "process"
+    # Options each review asks for (``ai.suggestions.count``), set in the
+    # kernel before the first review. None keeps the extension's default, so
+    # a protocol that does not say runs whatever the installed JUmPER ships.
+    suggestion_count: int | None = Field(default=None, ge=1)
     benchmark: BenchmarkProtocol = Field(default_factory=BenchmarkProtocol)
     sampling: SamplingProtocol = Field(default_factory=SamplingProtocol)
     kernel: KernelProtocol = Field(default_factory=KernelProtocol)

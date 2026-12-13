@@ -248,6 +248,7 @@ def run_pass(
                 sampling=protocol.sampling.as_applied(0, repetition),
                 timeout_factor=protocol.benchmark.timeout_factor,
                 keep_perf_series=protocol.benchmark.keep_perf_series,
+                suggestion_count=protocol.suggestion_count,
             )
         )
         if not result.ok:

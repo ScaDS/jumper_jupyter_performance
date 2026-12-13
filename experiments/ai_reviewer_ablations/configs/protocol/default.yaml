@@ -20,6 +20,10 @@ pin_target_cell: true
 # Monitoring level handed to the magic; also what the benchmark replays use.
 level: process
 
+# Options each review asks for (ai.suggestions.count), set in the kernel before
+# the first review. null keeps the installed extension's default.
+suggestion_count: null
+
 benchmark:
   enabled: true
   # separate: `%perfmonitor_ai_review` for the analysis, then

@@ -1,0 +1,13 @@
+# The final paper run: every included ECCO pair against every preset, once.
+#
+#   JUMPER_CPU_ONLY=1 sbatch --reservation=p_scads_187 --account=p_scads \
+#       --gres=none --cpus-per-task=4 --mem=40G --array=0-15 \
+#       scripts/capella.sbatch suite=ecco_edit protocol=paper
+#
+# The pilot's settings, with one repetition so that 593 pairs x 9 presets fit
+# one reserved node in a day, and one option per review as the paper states.
+defaults:
+  - paper_pilot
+
+repetitions: 1
+suggestion_count: 1
