@@ -6,7 +6,6 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=180G
-#SBATCH --exclusive
 #SBATCH --time=24:00:00
 #SBATCH --output=slurm_logs/%x-%j.out
 
@@ -15,9 +14,10 @@
 #   sbatch scripts/capella.sbatch suite=robotics protocol=pilot
 #
 # The GPU twin of romeo.sbatch, for the usecases that need CUDA or an EGL
-# context. Every task holds a node of its own (--exclusive): shards of an
-# array never share memory, L3, memory bus or local disk, at the price of
-# the queue and of the three GPUs and remaining cores the task leaves idle.
+# context. A task takes a quarter of a node, so four shards of an array share
+# one. Each is bound to its own cores below; they still share the memory bus
+# of a socket and the local disk, and an L3 unless Slurm hands each task
+# whole CCDs (the cpu-bind mask in the job log shows which cores it got).
 set -euo pipefail
 
 VENV=/data/horse/ws/albu670g-jumper/kernels/jumper-capella
@@ -94,11 +94,10 @@ if [[ -n "${SLURM_ARRAY_TASK_ID:-}" ]]; then
     echo "shard: ${SHARD[*]}"
 fi
 
-# --exclusive hands the job the whole node, and a batch script runs unbound
-# on all of it. srun binds the harness, its kernels and their replays to the
-# same SLURM_CPUS_PER_TASK cores for the whole run, so every measurement sees
-# the same cores and caches instead of whichever the scheduler picks across
-# the node. srun does not inherit --cpus-per-task from sbatch, hence explicit.
+# srun binds the harness, its kernels and their replays to the task's own
+# SLURM_CPUS_PER_TASK cores for the whole run, so every measurement sees the
+# same cores and caches, never those of a neighbouring shard. srun does not
+# inherit --cpus-per-task from sbatch, hence explicit.
 srun --ntasks=1 --cpus-per-task="${SLURM_CPUS_PER_TASK}" \
     --cpu-bind=verbose,cores \
     python -m jumper_ablations.cli.run "${SHARD[@]}" "$@"
