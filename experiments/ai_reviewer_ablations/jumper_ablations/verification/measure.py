@@ -5,6 +5,7 @@ from __future__ import annotations
 import concurrent.futures
 import json
 import re
+import resource
 import subprocess
 import sys
 import tempfile
@@ -48,11 +49,46 @@ def notebook_parts(usecase: Usecase) -> tuple[str, str]:
     return prefix, cell_source(notebook, usecase.layout.payload_index)
 
 
-def run_child(label: str, job: dict, timeout_s: float) -> tuple[Measurement, dict]:
-    """One fresh process; the measurement, plus the raw result for answers."""
+def _read_progress(path: Path) -> list[dict]:
+    """The inputs a child finished, as far as it got to report them."""
+    if not path.is_file():
+        return []
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            # The line the process was writing when it was killed.
+            break
+    return rows
+
+
+def _address_space_limit(limit_bytes: int):
+    def apply() -> None:
+        resource.setrlimit(resource.RLIMIT_AS, (limit_bytes, limit_bytes))
+
+    return apply
+
+
+def run_child(
+    label: str,
+    job: dict,
+    timeout_s: float,
+    memory_limit_bytes: int | None = None,
+) -> tuple[Measurement, dict]:
+    """One fresh process; the measurement, plus the raw result for answers.
+
+    A job with ``"progress": True`` reports input by input, and the raw
+    result's ``inputs`` holds every input it finished even when it timed out
+    or died. *memory_limit_bytes* caps the child's address space, so that a
+    program that would take the node down fails on its own instead.
+    """
     with tempfile.TemporaryDirectory(prefix="verify-") as directory:
         job_path = Path(directory) / "job.json"
         result_path = Path(directory) / "result.json"
+        progress_path = Path(directory) / "progress.jsonl"
+        if job.get("progress"):
+            job = {**job, "progress": str(progress_path)}
         job_path.write_text(json.dumps(job), encoding="utf-8")
         try:
             subprocess.run(
@@ -61,9 +97,17 @@ def run_child(label: str, job: dict, timeout_s: float) -> tuple[Measurement, dic
                 timeout=timeout_s,
                 capture_output=True,
                 check=False,
+                preexec_fn=(
+                    None
+                    if memory_limit_bytes is None
+                    else _address_space_limit(memory_limit_bytes)
+                ),
             )
         except subprocess.TimeoutExpired:
-            return Measurement(label=label, status=STATUS_TIMEOUT), {}
+            return (
+                Measurement(label=label, status=STATUS_TIMEOUT),
+                {"inputs": _read_progress(progress_path)},
+            )
         if not result_path.is_file():
             return (
                 Measurement(
@@ -71,9 +115,10 @@ def run_child(label: str, job: dict, timeout_s: float) -> tuple[Measurement, dic
                     status=STATUS_FAILED,
                     error="the process died",
                 ),
-                {},
+                {"inputs": _read_progress(progress_path)},
             )
         result = json.loads(result_path.read_text(encoding="utf-8"))
+        result.setdefault("inputs", _read_progress(progress_path))
 
     return (
         Measurement(

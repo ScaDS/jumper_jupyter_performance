@@ -12,6 +12,7 @@
 #   sbatch --array=0-3 scripts/barnard.sbatch suite=ecco protocol=paper_pilot
 #   ABLATIONS_COMMAND=verify sbatch --cpus-per-task=16 --mem=64G \
 #       scripts/barnard.sbatch target_run=<run id>
+#   ABLATIONS_COMMAND=build_ecco sbatch --array=0-11 scripts/barnard.sbatch
 #
 # ECCO measured on an AWS m7i.large: Sapphire Rapids, 2 vCPU, 8 GB. Barnard's
 # nodes are Sapphire Rapids too (Xeon Platinum 8470), so the default
@@ -50,8 +51,10 @@ fi
 # The reviewer is useless without the endpoint, and a compute node's route to
 # it is not the login node's. Failing here costs seconds; failing after the
 # prefix has run costs the whole allocation.
-# cli.verify measures stored suggestions and never calls the endpoint.
+# cli.verify measures stored suggestions and cli.build_ecco times the
+# dataset's own programs; neither calls the endpoint.
 if [[ "${ABLATIONS_COMMAND:-run}" != "verify" ]] && \
+        [[ "${ABLATIONS_COMMAND:-run}" != "build_ecco" ]] && \
         ! curl -sf -o /dev/null --max-time 20 \
         -H "Authorization: Bearer ${JUMPER_AI_API_KEY}" \
         https://llm.scads.ai/v1/models; then

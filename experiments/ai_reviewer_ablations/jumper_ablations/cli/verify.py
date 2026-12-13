@@ -13,6 +13,10 @@ process. Everything lands in ``results/<run>/verification/``.
 Resumable: a references file or a review file already on disk is kept, so a
 job that ran out of time is simply started again.
 
+The ECCO usecases cli.build_ecco generated are measured on input files and
+against one population per problem and step instead
+(``verification/generated.py``); the metrics read both the same way.
+
 It has to run where the usecase runs - KernelBench needs the GPU - and it
 reads the notebooks on disk, because the prefix it executes is the notebook's.
 """
@@ -32,6 +36,7 @@ from jumper_ablations.metrics.context import build_run_contexts
 from jumper_ablations.paths import CLI_CONFIG_PATH, register_resolvers
 from jumper_ablations.records.store import load_records
 from jumper_ablations.usecases.registry import discover_usecases
+from jumper_ablations.verification.generated import GeneratedEcco, is_generated
 from jumper_ablations.verification.measure import (
     measure_references,
     measure_suggestion,
@@ -49,12 +54,15 @@ logger = logging.getLogger("jumper_ablations")
 register_resolvers()
 
 
-def _references(usecase, run_path: Path) -> References:
+def _references(usecase, run_path: Path, generated: GeneratedEcco) -> References:
     path = usecase_directory(run_path, usecase.id) / REFERENCES_NAME
     if path.is_file():
         return References.model_validate_json(path.read_text(encoding="utf-8"))
     logger.info(f"{usecase.id}: measuring references")
-    references = measure_references(usecase)
+    if is_generated(usecase):
+        references = generated.references(usecase)
+    else:
+        references = measure_references(usecase)
     write_model(references, path)
     for label, measurement in references.entries.items():
         logger.info(
@@ -98,9 +106,16 @@ def main(raw_config: DictConfig) -> int:
         logger.info(f"{run.path.name}: no review of a usecase with a verification block")
         return 0
 
-    for usecase_id in sorted({context.usecase_id for context in contexts}):
+    verified_ids = sorted({context.usecase_id for context in contexts})
+    generated = GeneratedEcco(run.path, [usecases[usecase_id] for usecase_id in verified_ids])
+    for usecase_id in verified_ids:
         usecase = usecases[usecase_id]
-        references = _references(usecase, run.path)
+        references = _references(
+            usecase,
+            run.path,
+            generated,
+        )
+        measure = generated.suggestion if is_generated(usecase) else measure_suggestion
         for context in contexts:
             if context.usecase_id != usecase_id:
                 continue
@@ -115,7 +130,7 @@ def main(raw_config: DictConfig) -> int:
             )
             for suggestion in _measured_suggestions(context):
                 label = str(suggestion.index)
-                verification.suggestions[label] = measure_suggestion(
+                verification.suggestions[label] = measure(
                     usecase,
                     label,
                     suggestion.code,

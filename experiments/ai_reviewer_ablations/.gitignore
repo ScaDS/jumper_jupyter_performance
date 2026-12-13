@@ -16,3 +16,6 @@ monitor/__pycache__/
 # CodeNet submissions for the ECCO percentiles, fetched by
 # scripts/fetch_codenet_submissions.py; thousands of files per problem.
 usecases/ecco/*/submissions/
+# The generated ECCO usecases (cli.build_ecco): a link to the project
+# filesystem, where they live beside their CodeNet submissions.
+usecases/ecco_edit

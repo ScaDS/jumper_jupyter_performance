@@ -227,6 +227,37 @@ transcribed from a measured `base` record (`records/<id>.json` carries
 `inputs.context_payload`), never guessed. A fabricated fact silently corrupts
 every coverage number computed against it.
 
+### ECCO at full size: `ecco_edit`
+
+The three `ecco/` usecases are written by hand. `cli.build_ecco` generates one
+usecase per pair of ECCO's whole edit/test split (794 pairs, 49 problems, the
+dataset pinned to one revision), on inputs scaled until the slow program runs
+10-20 s, because ECCO's own tests finish before the monitor takes a sample:
+
+```bash
+python -m jumper_ablations.cli.build_ecco stage=download
+python scripts/fetch_codenet_submissions.py --ecco-edit
+ABLATIONS_COMMAND=build_ecco sbatch --array=0-11 scripts/barnard.sbatch
+python -m jumper_ablations.cli.build_ecco stage=assemble
+sbatch --array=0-N scripts/barnard.sbatch suite=ecco_edit protocol=paper_pilot
+```
+
+The only part per problem is its input generator,
+`jumper_ablations/ecco/generators/p<id>.py`, written from the statement; a
+problem without one has its pairs left out under that reason. Calibration
+picks a generator step and a number of inputs per pair, checks slow and fast
+program on ECCO's public tests (its generated ones break the constraints too
+often; `calibration.test_kinds`), and judges every step's inputs by a sample
+of accepted CodeNet submissions. A pair the probe cannot size is pinned by
+hand in `configs/ecco_build.yaml` (`pinned`) and checked the same way; one
+whose slow program clashes with the usecase cell gets the clashing name
+renamed there (`renamed`). Everything large lives on the
+project filesystem (`workspace/ecco_dataset`, `workspace/ecco_build`,
+`workspace/ecco_usecases`); `usecases/ecco_edit` is a link to the last, so the
+ids are `ecco_edit/<problem>/row_<row>`. `workspace/ecco_usecases/pairs.csv`
+lists every pair with its status and, when it was left out, why.
+`jumper_ablations/ecco/__init__.py` has the details.
+
 ## How a run works
 
 Per `(usecase x ablation x repetition)`, a **fresh kernel**:

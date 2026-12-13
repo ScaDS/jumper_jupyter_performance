@@ -1,0 +1,171 @@
+# cli.build_ecco: ECCO's edit/test pairs as usecases. See jumper_ablations/ecco.
+#
+#   python -m jumper_ablations.cli.build_ecco stage=download
+#   python scripts/fetch_codenet_submissions.py --ecco-edit
+#   ABLATIONS_COMMAND=build_ecco sbatch --array=0-11 scripts/barnard.sbatch
+#   python -m jumper_ablations.cli.build_ecco stage=assemble
+#
+# Calibration times programs, so it runs where the sweep runs: on barnard,
+# with the sweep's two cores. An array task takes every shard.count-th problem.
+
+# download | calibrate | assemble
+stage: calibrate
+
+# Everything large lives on the project filesystem, as in config.yaml.
+storage_root: ${oc.env:JUMPER_ABLATION_STORAGE,${experiment_root:}}
+workspace_root: ${storage_root}/workspace
+dataset_root: ${workspace_root}/ecco_dataset
+# Per problem: problem.json, pairs/row_<row>.json, inputs/<generator>/step_<k>/.
+build_root: ${workspace_root}/ecco_build
+# Per problem: submissions/ and the generated usecases; pairs.csv at the top.
+usecases_root: ${workspace_root}/ecco_usecases
+# How the harness finds them: usecase ids are ecco_edit/<problem>/row_<row>.
+family: ecco_edit
+link: ${experiment_root:}/usecases/${family}
+suite_path: ${experiment_root:}/configs/suite/${family}.yaml
+
+# Null is every problem and every row of the split.
+problems: null
+rows: null
+
+calibration:
+  # The slow program's time over all of its inputs, in seconds.
+  min_seconds: 10
+  max_seconds: 20
+  # What a payload of several inputs is sized for: high enough above the
+  # lower edge that seed-to-seed spread keeps it inside the window.
+  aim_seconds: 12
+  # Below min_seconds / max_count per input at the largest step, the
+  # program is mostly interpreter start-up and I/O, and the pair is left out.
+  max_count: 200
+  # A run may take this many times max_seconds before it is cut off; the
+  # same factor the reviewer's own benchmark uses on the ECCO protocol.
+  timeout_factor: 3.0
+  # The address-space cap of every measured process, below the task's 8 GB.
+  memory_limit_gb: 6
+  # The tests of test_kinds together, in one process: bytes each, but a
+  # slow program on a hundred of them still takes a while.
+  test_timeout_s: 120
+  # Which of ECCO's tests a pair has to pass, and a suggestion after it:
+  # public (the statement's examples) and/or generated (ECCO's private
+  # ones). Generated tests break the constraints often enough that accepted
+  # fast programs fail them - 79 of p02624's 82 pairs - so only public.
+  test_kinds: [public]
+
+# Pairs the probe cannot size, with a step and count chosen by hand from
+# per-seed measurements; measured and checked like any other pair. Each
+# entry: {row: <edit/test row>, step: <generator step>, count: <inputs>,
+# why: <what the probe gets wrong for it>}. Chosen with
+# workspace/ecco_generator_check/profile_pair.py: the prefix of seeds whose
+# total is nearest 13 s within 10.8-17.5 s, over the steps tried. Rows 189
+# and 249 measured a third below their profile, so their counts are scaled
+# for 13 s again. A pin marked "wrong" gets as far as the agreement check:
+# at the size that fits, the slow program gives other answers than the
+# fast one, and than a reference solution.
+pinned:
+  # 0.05-0.06 s per input: the probe asks for ceil(12 / t) > 200 inputs,
+  # though 200 already pass 10 s.
+  - {row: 282, step: 0, count: 200, why: "0.057 s per input: the probe asks for 210 inputs; 200 take 11.6 s"}
+  - {row: 98, step: 0, count: 200, why: "0.060 s per input: the probe asks for 202 inputs; 200 take 10.8 s"}
+  # Found by the audit of 2026-11-24 (ecco_generator_check/audit_JReUXC):
+  # 200 inputs pass 10 s, which the hand search's 10.8 s cut-off missed.
+  - {row: 51, step: 0, count: 200, why: "0.058 s per input: the probe asks for 209 inputs; 200 take 10.4 s (audit)"}
+  - {row: 90, step: 0, count: 200, why: "0.059 s per input: the probe asks for 205 inputs; 200 take 11.1 s (audit)"}
+  - {row: 102, step: 0, count: 200, why: "0.055 s per input: the probe asks for 218 inputs; 200 take 10.5 s (audit)"}
+  - {row: 120, step: 0, count: 200, why: "0.048 s per input: the probe asks for 250 inputs; 200 take 11.8 s (audit)"}
+  - {row: 153, step: 0, count: 200, why: "0.054 s per input: the probe asks for 223 inputs; 200 take 10.0 s (audit)"}
+  # Profiled after the audit at 9.2-9.9 s over 200 seeds; tried at 200 inputs.
+  # p02842 row 461 was tried too and measured 9.9 s, so it is not pinned.
+  - {row: 175, step: 0, count: 200, why: "0.054 s per input: the probe asks for 225 inputs; 200 took 9.9 s in a profile"}
+  - {row: 56, step: 0, count: 200, why: "0.054 s per input: the probe asks for 222 inputs; 200 took 9.8 s in a profile"}
+  - {row: 97, step: 0, count: 200, why: "0.049 s per input: the probe asks for 244 inputs; 200 took 9.2 s in a profile"}
+  # Seed 0 is one of the faster seeds; the probe sizes on it alone.
+  - {row: 450, step: 0, count: 200, why: "0.014-0.571 s per input by seed, seed 0 at 0.048 s: 200 inputs take 12.4 s"}
+  - {row: 451, step: 0, count: 200, why: "0.024-0.097 s per input by seed, seed 0 at 0.050 s: 200 inputs take 11.3 s (audit)"}
+  - {row: 457, step: 0, count: 22, why: "slow only on odd seeds (an N no price reaches), seed 0 takes 0.004 s"}
+  - {row: 636, step: 0, count: 182, why: "0.026-0.108 s per input by seed, seed 0 at 0.060 s"}
+  - {row: 638, step: 0, count: 183, why: "0.025-0.105 s per input by seed, seed 0 at 0.059 s"}
+  - {row: 663, step: 0, count: 200, why: "0.019-0.085 s per input by seed, seed 0 at 0.043 s"}
+  - {row: 664, step: 0, count: 200, why: "0.020-0.096 s per input by seed, seed 0 at 0.042 s"}
+  - {row: 690, step: 0, count: 133, why: "0.033-0.272 s per input by seed, seed 0 at 0.041 s"}
+  - {row: 699, step: 0, count: 151, why: "0.032-0.247 s per input by seed, seed 0 at 0.048 s"}
+  - {row: 710, step: 0, count: 108, why: "0.039-0.286 s per input by seed, seed 0 at 0.055 s"}
+  # A few seeds take 5-50 times the others: the probe's count from seed 0
+  # lands far outside the window and its corrections never settle.
+  - {row: 650, step: 8, count: 5, why: "seconds per input range 0.000-7.1 s by seed at step 8; one seed takes 67 s at step 6"}
+  - {row: 672, step: 2, count: 6, why: "one seed in a few takes 5-10 times the others"}  # wrong
+  - {row: 674, step: 3, count: 7, why: "seed 1 runs over 90 s at steps 0-1 while seed 0 takes 1-2 s"}
+  - {row: 677, step: 2, count: 3, why: "seed 1 takes 15 times seed 0"}  # wrong
+  - {row: 678, step: 1, count: 10, why: "0.27-3.5 s per input by seed at step 1"}
+  - {row: 688, step: 5, count: 5, why: "seed 1 takes 6 times seed 0 at step 4 (37 s)"}  # wrong
+  - {row: 692, step: 3, count: 2, why: "seed 1 takes 24 times seed 0 at step 2"}  # wrong
+  - {row: 697, step: 2, count: 2, why: "seed 1 takes 80 times seed 0 at step 1"}
+  - {row: 702, step: 2, count: 4, why: "one input takes 35 s at step 0, 9-16 s at step 1"}  # wrong
+  - {row: 703, step: 3, count: 5, why: "seed 1 takes 6 times seed 0 at step 1-2"}  # wrong
+  - {row: 711, step: 3, count: 2, why: "seed 1 runs over 90 s at steps 0-1 while seed 0 takes 2-6 s"}
+  - {row: 714, step: 3, count: 15, why: "seed 1 takes 80 times seed 0 at step 1"}
+  - {row: 788, step: 2, count: 2, why: "seed 1 takes 4-20 times seed 0, seed 2 over 90 s at step 1"}
+  - {row: 502, step: 2, count: 3, why: "every third seed takes 5 times the others"}
+  - {row: 506, step: 1, count: 5, why: "every third seed takes 5 times the others"}
+  - {row: 508, step: 1, count: 5, why: "every third seed takes 5 times the others"}
+  - {row: 509, step: 1, count: 3, why: "every third seed takes 5 times the others"}
+  - {row: 511, step: 1, count: 5, why: "every third seed takes 5 times the others"}
+  - {row: 513, step: 1, count: 5, why: "every third seed takes 5 times the others"}
+  - {row: 514, step: 1, count: 5, why: "every third seed takes 5 times the others"}
+  - {row: 519, step: 1, count: 5, why: "every third seed takes 5 times the others"}
+  - {row: 520, step: 2, count: 4, why: "every third seed takes 5 times the others; 72 s for one at step 0"}
+  - {row: 522, step: 1, count: 5, why: "every third seed takes 5 times the others"}
+  - {row: 527, step: 1, count: 5, why: "every third seed takes 5 times the others"}
+  - {row: 528, step: 1, count: 5, why: "every third seed takes 5 times the others"}
+  - {row: 530, step: 2, count: 4, why: "every third seed takes 5-8 times the others; over 90 s for one at step 0"}
+  - {row: 532, step: 1, count: 5, why: "every third seed takes 5 times the others"}
+  - {row: 535, step: 1, count: 3, why: "every third seed takes 5 times the others"}
+  - {row: 538, step: 1, count: 5, why: "every third seed takes 5 times the others"}
+  # The probe's step fits seed 0 alone: from the second input on, the slow
+  # program (or the fast one) runs out of the 6 GB cap or of time.
+  - {row: 189, step: 4, count: 11, why: "an N x N list: at step 3 the second input runs out of the 6 GB cap"}  # wrong
+  - {row: 251, step: 4, count: 7, why: "a list of every integer in [A, B]: at step 3 the cell runs out of the 6 GB cap by the fourth input"}
+  - {row: 252, step: 4, count: 7, why: "a list of every integer in [A, B]: at step 3 the cell runs out of the 6 GB cap by the fourth input"}
+  - {row: 256, step: 4, count: 7, why: "a list of every integer in [A, B]: at step 3 the cell runs out of the 6 GB cap by the fourth input"}
+  - {row: 259, step: 4, count: 3, why: "a list of every integer in [A, B]: at step 3 the cell runs out of the 6 GB cap by the second input"}
+  - {row: 269, step: 4, count: 7, why: "a list of every integer in [A, B]: at step 3 the cell runs out of the 6 GB cap by the fourth input"}
+  - {row: 276, step: 4, count: 6, why: "a list of every integer in [A, B]: at step 3 the cell runs out of the 6 GB cap by the third input"}
+  - {row: 266, step: 4, count: 7, why: "a list of every integer in [A, B]: at step 3 the cell runs out of the 6 GB cap by the fourth input"}
+  - {row: 484, step: 3, count: 2, why: "the fast program runs out of the 6 GB cap at step 2"}
+  - {row: 249, step: 10, count: 58, why: "seed 1 takes 6-30 times seed 0, over 90 s at step 7"}
+
+# Slow programs that clash with the usecase cell, which runs every input in
+# one namespace, and run once a name is renamed (ecco/wrap.py,
+# rename_bound_names: from the name's first binding on, nothing else).
+# Calibration measures, and the notebook carries, the renamed program. Each
+# entry: {row: <edit/test row>, names: {<old>: <new>}, why: <the clash>}.
+renamed:
+  - {row: 644, names: {answers: common_divisors}, why: "binds answers, the list the cell collects its outputs in"}
+  - {row: 266, names: {list: numbers}, why: "binds the builtin list, which its next input in the same cell calls again"}
+
+validation:
+  # Accepted CodeNet submissions that judge each step's inputs.
+  sample_submissions: 30
+  sample_seed: 0
+  # Share of the submissions that finished that must agree with the fast
+  # program; fewer than minimum_finished finishing says nothing either way.
+  agreement: 0.9
+  minimum_finished: 3
+  # Inputs judged per step even when every pair there runs fewer.
+  minimum_inputs: 4
+  parallel: ${oc.env:SLURM_CPUS_PER_TASK,2}
+
+# What the manifests tell cli.verify.
+verification:
+  timeout_s: 60
+  parallel_submissions: 8
+
+shard:
+  index: 0
+  count: 1
+
+hydra:
+  run:
+    dir: ${build_root}/.hydra/${now:%Y%m%d_%H%M%S}
+  job:
+    chdir: false

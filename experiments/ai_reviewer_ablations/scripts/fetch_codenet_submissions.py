@@ -2,6 +2,7 @@
 
     pip install pyarrow
     python scripts/fetch_codenet_submissions.py [--cache DIR]
+    python scripts/fetch_codenet_submissions.py --ecco-edit [--usecases-root DIR]
 
 ECCO places a program "on the spectrum of all user-submitted programs to that
 problem". This writes that spectrum for each ``usecases/ecco/*.yaml``: every
@@ -12,12 +13,18 @@ file per submission in the directory the manifest's
 drops repetitive programs; PyPy and Python 2 submissions are left out because
 the usecase runs on CPython 3.
 
+``--ecco-edit`` writes the spectrum of every problem of ECCO's edit/test
+split instead, into ``<usecases root>/<problem>/submissions`` - the generated
+usecases' layout, which cli.build_ecco needs before it calibrates, since it
+judges its inputs by these submissions.
+
 Idempotent: a submission already on disk is not written again.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import urllib.request
 from pathlib import Path
@@ -42,6 +49,15 @@ def _shards(cache: Path) -> list[Path]:
     return paths
 
 
+def _ecco_edit_targets(usecases_root: Path) -> dict[str, Path]:
+    from jumper_ablations.ecco import dataset
+
+    storage = Path(os.environ.get("JUMPER_ABLATION_STORAGE", EXPERIMENT))
+    directory = dataset.revision_directory(storage / "workspace" / "ecco_dataset")
+    problems = sorted({pair.problem for pair in dataset.load_pairs(directory)})
+    return {problem: usecases_root / problem / "submissions" for problem in problems}
+
+
 def _targets() -> dict[str, Path]:
     targets = {}
     for manifest_path in sorted((EXPERIMENT / "usecases" / "ecco").glob("*.yaml")):
@@ -55,10 +71,26 @@ def main() -> None:
     import pyarrow.parquet as parquet
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--cache", type=Path, default=EXPERIMENT / "workspace" / "codenet")
+    parser.add_argument(
+        "--cache",
+        type=Path,
+        default=EXPERIMENT / "workspace" / "codenet",
+    )
+    parser.add_argument(
+        "--ecco-edit",
+        action="store_true",
+        help="every problem of ECCO edit/test, for cli.build_ecco",
+    )
+    parser.add_argument(
+        "--usecases-root",
+        type=Path,
+        default=Path(os.environ.get("JUMPER_ABLATION_STORAGE", EXPERIMENT))
+        / "workspace"
+        / "ecco_usecases",
+    )
     arguments = parser.parse_args()
 
-    targets = _targets()
+    targets = _ecco_edit_targets(arguments.usecases_root) if arguments.ecco_edit else _targets()
     seen: dict[str, set[str]] = {problem: set() for problem in targets}
     written = dict.fromkeys(targets, 0)
     for shard in _shards(arguments.cache):

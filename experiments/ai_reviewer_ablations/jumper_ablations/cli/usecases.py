@@ -25,8 +25,8 @@ from jumper_ablations.usecases.notebook import (
     read_notebook,
 )
 from jumper_ablations.usecases.registry import (
-    NOTEBOOK_SUFFIX,
     discover_usecases,
+    notebook_paths,
 )
 
 DEFAULT_REVIEW = f"{REVIEW_MAGIC} --benchmark --replay-mode full"
@@ -77,7 +77,7 @@ def _report(root: Path) -> int:
         )
 
     unprepared = []
-    for path in sorted(root.rglob(f"*{NOTEBOOK_SUFFIX}")):
+    for path in notebook_paths(root):
         identifier = path.relative_to(root).with_suffix("").as_posix()
         if identifier in usecases:
             continue
@@ -109,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.prepare:
-        for path in sorted(args.root.rglob(f"*{NOTEBOOK_SUFFIX}")):
+        for path in notebook_paths(args.root):
             added = prepare(path)
             if added:
                 identifier = path.relative_to(args.root).with_suffix("")
