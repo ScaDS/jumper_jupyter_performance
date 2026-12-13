@@ -2,6 +2,8 @@ llm:
   base_url: https://llm.scads.ai/v1
   model: MiniMaxAI/MiniMax-M3
   max_tokens: 16000
+  # Output budget of a repair (Fix) request; null uses max_tokens.
+  fix_max_tokens: null
   timeout: 520.0
   max_retries: 2
   streaming: false

@@ -105,6 +105,10 @@ class AILLMConfig(BaseModel):
     base_url: str = "https://llm.scads.ai/v1"
     model: str = "MiniMaxAI/MiniMax-M2.7"
     max_tokens: int = 8000
+    # Output budget of a repair request alone; None uses max_tokens. A repair
+    # that spends the whole budget on reasoning returns nothing and still costs
+    # minutes, so a tighter cap trades a lost repair for time.
+    fix_max_tokens: int | None = None
     timeout: float = 120.0
     max_retries: int = 2
     streaming: bool = False

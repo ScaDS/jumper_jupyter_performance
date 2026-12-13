@@ -22,6 +22,9 @@ suggestion_count: 1
 llm:
   model: MiniMaxAI/MiniMax-M3.1-Flash
   enable_thinking: null
+  # A repair that reasoned through all 16000 tokens returned nothing after
+  # two minutes, in both of the 10-pair check's repairs; capped, it costs less.
+  fix_max_tokens: 8000
   extra_body:
     chat_template_kwargs:
       reasoning_effort: medium

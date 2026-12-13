@@ -305,6 +305,14 @@ def build_fix_messages(code: str, error: str, overrides: dict) -> list[BaseMessa
     ]
 
 
+def _with_fix_budget(llm: BaseChatModel) -> BaseChatModel:
+    """*llm*, or a copy capped at ``ai.llm.fix_max_tokens`` when that is set."""
+    budget = load_config().ai.llm.fix_max_tokens
+    if budget is None or not hasattr(llm, "max_tokens"):
+        return llm
+    return llm.model_copy(update={"max_tokens": budget})
+
+
 def make_fix_fn(state: OptimizationState, llm: BaseChatModel):
     """A ``code, error, label -> fixed code`` callable for the orchestrator.
 
@@ -312,11 +320,13 @@ def make_fix_fn(state: OptimizationState, llm: BaseChatModel):
     without it the log holds interleaved rounds no one can tell apart.
     """
 
+    fix_llm = _with_fix_budget(llm)
+
     def fix(code: str, error: str, label: str = "") -> str:
         step = f"fix {label}".strip()
         messages = build_fix_messages(code, error, state["overrides"])
         _log_request(state["run_id"], step, messages)
-        response = llm.invoke(messages)
+        response = fix_llm.invoke(messages)
         _log_reply(state["run_id"], step, response.content)
         fixed, _ = split_reasoning(response.content)
         return strip_code_fences(fixed)
