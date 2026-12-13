@@ -152,3 +152,27 @@ def test_bootstrap_sets_the_suggestion_count(tmp_path, monkeypatch):
     session.bootstrap(run_directory=str(tmp_path), usecase="u", ablation="base", suggestion_count=1)
 
     assert load_config().ai.suggestions.count == 1
+
+
+def test_bootstrap_replaces_the_llm_fields_it_is_given(tmp_path, monkeypatch):
+    import pytest
+    from jumper_extension.config.loader import load_config
+
+    from jumper_ablations.runtime import session
+
+    llm = load_config().ai.llm
+    for name in ("model", "enable_thinking", "extra_body"):
+        monkeypatch.setattr(llm, name, getattr(llm, name))
+    monkeypatch.setattr(session.AblationSession, "install", lambda self: None)
+
+    effort = {"chat_template_kwargs": {"reasoning_effort": "high"}}
+    session.bootstrap(
+        run_directory=str(tmp_path),
+        usecase="u",
+        ablation="base",
+        llm={"model": "some/model", "enable_thinking": None, "extra_body": effort},
+    )
+
+    assert (llm.model, llm.enable_thinking, llm.extra_body) == ("some/model", None, effort)
+    with pytest.raises(ValueError):
+        session.bootstrap(run_directory=str(tmp_path), usecase="u", ablation="base", llm={"modle": "x"})

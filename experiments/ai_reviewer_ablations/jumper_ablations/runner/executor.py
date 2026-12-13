@@ -249,6 +249,7 @@ def run_pass(
                 timeout_factor=protocol.benchmark.timeout_factor,
                 keep_perf_series=protocol.benchmark.keep_perf_series,
                 suggestion_count=protocol.suggestion_count,
+                llm=protocol.llm,
             )
         )
         if not result.ok:

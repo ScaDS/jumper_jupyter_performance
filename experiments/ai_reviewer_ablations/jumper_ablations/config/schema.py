@@ -158,6 +158,11 @@ class ProtocolConfig(BaseModel):
     # kernel before the first review. None keeps the extension's default, so
     # a protocol that does not say runs whatever the installed JUmPER ships.
     suggestion_count: int | None = Field(default=None, ge=1)
+    # Fields of the extension's ``ai.llm`` to replace in the kernel before the
+    # first review (model, enable_thinking, extra_body, ...). Empty keeps the
+    # installed JUmPER's own. Sampling is not set here but in ``sampling``,
+    # which pins it per generation.
+    llm: dict = Field(default_factory=dict)
     benchmark: BenchmarkProtocol = Field(default_factory=BenchmarkProtocol)
     sampling: SamplingProtocol = Field(default_factory=SamplingProtocol)
     kernel: KernelProtocol = Field(default_factory=KernelProtocol)

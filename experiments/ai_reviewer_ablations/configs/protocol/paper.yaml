@@ -6,8 +6,24 @@
 #
 # The pilot's settings, with one repetition so that 593 pairs x 9 presets fit
 # one reserved node in a day, and one option per review as the paper states.
+# Every request is seeded 1001 (seed_base 1000 + generation 1).
 defaults:
   - paper_pilot
 
 repetitions: 1
 suggestion_count: 1
+
+# MiniMax-M3, the pilot's model, is no longer served on llm.scads.ai. Its
+# successor, with the sampling and reasoning effort its model card
+# recommends (huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash). The template
+# reads reasoning_effort, not enable_thinking, so the latter is not sent.
+llm:
+  model: MiniMaxAI/MiniMax-M3.1-Flash
+  enable_thinking: null
+  extra_body:
+    chat_template_kwargs:
+      reasoning_effort: high
+
+sampling:
+  temperature: 1.0
+  top_p: 0.95

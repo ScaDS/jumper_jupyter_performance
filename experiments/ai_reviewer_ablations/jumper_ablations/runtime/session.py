@@ -431,6 +431,7 @@ def bootstrap(
     timeout_factor: float | None = None,
     keep_perf_series: bool | None = None,
     suggestion_count: int | None = None,
+    llm: dict | None = None,
 ) -> None:
     """Open the kernel's session and install the observers."""
     global _SESSION
@@ -447,6 +448,13 @@ def bootstrap(
     # Suggest reads the count per call, for its prompt and for its schema.
     if suggestion_count is not None:
         load_config().ai.suggestions.count = suggestion_count
+    # The reviewer builds its client from ai.llm on first use and keeps it,
+    # so this has to happen before the first review, which it does.
+    llm_config = load_config().ai.llm
+    for name, value in (llm or {}).items():
+        if not hasattr(llm_config, name):
+            raise ValueError(f"protocol.llm.{name}: ai.llm has no such field")
+        setattr(llm_config, name, value)
     _SESSION = AblationSession(
         run_directory=Path(run_directory),
         usecase=usecase,

@@ -23,6 +23,9 @@ level: process
 # Options each review asks for (ai.suggestions.count), set in the kernel before
 # the first review. null keeps the installed extension's default.
 suggestion_count: null
+# Fields of the extension's ai.llm to replace in the kernel (model,
+# enable_thinking, extra_body, ...). Empty keeps the installed JUmPER's own.
+llm: {}
 
 benchmark:
   enabled: true
