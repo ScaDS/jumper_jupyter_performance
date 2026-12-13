@@ -6,6 +6,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=180G
+#SBATCH --exclusive
 #SBATCH --time=24:00:00
 #SBATCH --output=slurm_logs/%x-%j.out
 
@@ -14,9 +15,9 @@
 #   sbatch scripts/capella.sbatch suite=robotics protocol=pilot
 #
 # The GPU twin of romeo.sbatch, for the usecases that need CUDA or an EGL
-# context. A task takes a quarter of a node, so four shards of an array share
-# one; ask for --exclusive on the command line when timing noise from the
-# neighbours matters more than the queue.
+# context. Every task holds a node of its own (--exclusive): shards of an
+# array never share memory, L3, memory bus or local disk, at the price of
+# the queue and of the three GPUs and remaining cores the task leaves idle.
 set -euo pipefail
 
 VENV=/data/horse/ws/albu670g-jumper/kernels/jumper-capella
@@ -70,7 +71,7 @@ echo "storage: ${JUMPER_ABLATION_STORAGE}"
 df -h "${JUMPER_ABLATION_STORAGE}" | tail -1
 
 # The default thread pools would size themselves to the node, not to the
-# quarter of it this task holds, and add timing noise to every benchmark.
+# cores the harness is bound to below, and add timing noise to every benchmark.
 export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK}"
 
 # MuJoCo renders offscreen; a compute node has no display to fall back to.
@@ -93,4 +94,11 @@ if [[ -n "${SLURM_ARRAY_TASK_ID:-}" ]]; then
     echo "shard: ${SHARD[*]}"
 fi
 
-python -m jumper_ablations.cli.run "${SHARD[@]}" "$@"
+# --exclusive hands the job the whole node, and a batch script runs unbound
+# on all of it. srun binds the harness, its kernels and their replays to the
+# same SLURM_CPUS_PER_TASK cores for the whole run, so every measurement sees
+# the same cores and caches instead of whichever the scheduler picks across
+# the node. srun does not inherit --cpus-per-task from sbatch, hence explicit.
+srun --ntasks=1 --cpus-per-task="${SLURM_CPUS_PER_TASK}" \
+    --cpu-bind=verbose,cores \
+    python -m jumper_ablations.cli.run "${SHARD[@]}" "$@"
