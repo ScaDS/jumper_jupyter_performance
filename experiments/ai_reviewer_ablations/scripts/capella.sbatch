@@ -13,6 +13,13 @@
 #
 #   sbatch scripts/capella.sbatch suite=robotics protocol=pilot
 #
+# CPU-only suites take four cores and no GPU per shard instead, sixteen shards
+# per node, e.g. the ECCO paper run on its reservation:
+#
+#   JUMPER_CPU_ONLY=1 sbatch --reservation=p_scads_187 --account=p_scads \
+#       --gres=none --cpus-per-task=4 --mem=40G --array=0-15 \
+#       scripts/capella.sbatch suite=ecco ...
+#
 # The GPU twin of romeo.sbatch, for the usecases that need CUDA or an EGL
 # context. A task takes a quarter of a node, so four shards of an array share
 # one. Each is bound to its own cores below; they still share the memory bus
@@ -55,8 +62,10 @@ if ! curl -sf -o /dev/null --max-time 20 \
 fi
 
 # A GPU usecase on a node whose GPU the job cannot see would silently fall
-# back to CPU in half of the payloads and crash in the other half.
-if ! nvidia-smi -L; then
+# back to CPU in half of the payloads and crash in the other half. CPU-only
+# suites (ECCO) opt out explicitly with JUMPER_CPU_ONLY=1, so a GPU sweep that
+# forgot its --gres still fails here instead of running on the wrong device.
+if [[ "${JUMPER_CPU_ONLY:-0}" != 1 ]] && ! nvidia-smi -L; then
     echo "no GPU visible on $(hostname)" >&2
     exit 1
 fi
