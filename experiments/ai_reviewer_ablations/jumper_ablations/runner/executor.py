@@ -35,6 +35,8 @@ logger = logging.getLogger("jumper_ablations")
 # The reviewer needs this to talk to the model at all; it is the operator's to
 # provide, and the harness only passes it through to the kernel.
 API_KEY_ENV = "JUMPER_AI_API_KEY"
+# Read by the extension's monitor (metrics/gpu/common.py and the C collector).
+HIDE_GPUS_ENV = "JUMPER_HIDE_GPUS"
 
 
 @dataclasses.dataclass
@@ -133,6 +135,7 @@ def _kernel_environment(
     usecase: Usecase | None = None,
     workspace: Path | None = None,
     strategies_path: Path = STRATEGIES_FILE,
+    hide_gpus: bool = False,
 ) -> dict:
     """What the kernel is told before it starts.
 
@@ -164,6 +167,8 @@ def _kernel_environment(
         environment[API_KEY_ENV] = api_key
     if usecase is not None and workspace is not None:
         environment.update(usecase.manifest.resolved_environment(workspace))
+    if hide_gpus:
+        environment[HIDE_GPUS_ENV] = "1"
     return environment
 
 
@@ -225,6 +230,7 @@ def run_pass(
             usecase,
             workspace,
             run_directory.strategies_snapshot,
+            hide_gpus=protocol.hide_gpus,
         ),
     )
 

@@ -170,6 +170,10 @@ class ProtocolConfig(BaseModel):
     # installed JUmPER's own. Sampling is not set here but in ``sampling``,
     # which pins it per generation.
     llm: dict = Field(default_factory=dict)
+    # Hide every GPU from the monitor (JUMPER_HIDE_GPUS in the kernel's
+    # environment, inherited by its benchmark replays), so the reviewer sees a
+    # CPU-only machine on a node whose GPUs the job holds only to be admitted.
+    hide_gpus: bool = False
     benchmark: BenchmarkProtocol = Field(default_factory=BenchmarkProtocol)
     sampling: SamplingProtocol = Field(default_factory=SamplingProtocol)
     kernel: KernelProtocol = Field(default_factory=KernelProtocol)

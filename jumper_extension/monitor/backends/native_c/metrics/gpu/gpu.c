@@ -9,6 +9,7 @@
 
 #include <dlfcn.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "gpu.h"
@@ -118,6 +119,10 @@ static gpu_sample_t collect_process(int dev_idx, int *pids, int npids) {
 /* ------------------------------------------------------------------ */
 
 static void gpu_setup(void) {
+    /* JUMPER_HIDE_GPUS, as in metrics/gpu/common.py: report no GPU at all. */
+    const char *hide = getenv("JUMPER_HIDE_GPUS");
+    if (hide && *hide && strcmp(hide, "0") != 0) return;
+
     g_nvml.handle = dlopen("libnvidia-ml.so.1", RTLD_NOW);
     if (!g_nvml.handle)
         g_nvml.handle = dlopen("libnvidia-ml.so", RTLD_NOW);

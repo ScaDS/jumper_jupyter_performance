@@ -29,6 +29,10 @@ llm:
     chat_template_kwargs:
       reasoning_effort: medium
 
+# Capella admits GPU jobs only, so the run holds the node's GPUs; the
+# reviewer is still shown a CPU-only machine, as in the pilot and the checks.
+hide_gpus: true
+
 sampling:
   temperature: 1.0
   top_p: 0.95

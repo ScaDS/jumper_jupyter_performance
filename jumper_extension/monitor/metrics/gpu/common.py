@@ -1,3 +1,4 @@
+import os
 from typing import Iterable
 
 import psutil
@@ -101,6 +102,18 @@ class GpuDiscovery:
         ]
 
 
+# Set to anything but "" or "0", the monitor reports no GPU at all, as on a
+# machine without one. For a CPU-only job that had to take a GPU to be admitted
+# (Capella accepts GPU jobs only) and should not tell anyone it has one. Read
+# from the environment so that every process the monitor runs in - the kernel,
+# a benchmark replay, the C collector - hides the same devices.
+HIDE_GPUS_ENV = "JUMPER_HIDE_GPUS"
+
+
+def gpus_hidden() -> bool:
+    return os.environ.get(HIDE_GPUS_ENV, "") not in ("", "0")
+
+
 class MultiGpuCollector:
     """Combined GPU pipeline member — aggregates all discovered device backends."""
 
@@ -110,6 +123,9 @@ class MultiGpuCollector:
         self._backends: list[GpuCollectorBackend] = []
 
     def setup(self) -> dict:
+        if gpus_hidden():
+            self._backends = []
+            return {"num_gpus": 0, "gpu_memory": 0.0, "gpu_name": ""}
         self._backends = GpuDiscovery(self._uid, self._slurm_job).discover()
         gpu_memory = 0.0
         gpu_name_parts = []

@@ -296,3 +296,14 @@ def test_the_temporary_directory_cache_follows_the_pass(tmp_path):
         assert tempfile.gettempdir() == str(second)
 
     tempfile.tempdir = None
+
+
+def test_hide_gpus_reaches_the_kernel_environment(tmp_path):
+    # Capella admits GPU jobs only; the paper run holds GPUs it must not show.
+    from jumper_ablations.runner.executor import _kernel_environment
+
+    hidden = _kernel_environment(tmp_path / "r0", hide_gpus=True)
+    shown = _kernel_environment(tmp_path / "r0")
+
+    assert hidden["JUMPER_HIDE_GPUS"] == "1"
+    assert "JUMPER_HIDE_GPUS" not in shown
