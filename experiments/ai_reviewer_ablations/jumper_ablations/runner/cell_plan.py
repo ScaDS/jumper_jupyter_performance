@@ -26,13 +26,15 @@ _MANAGED_WITH_VALUE = (
     "--strategy",
     "--cells",
     "--benchmark-runs",
+    "--baseline-runs",
+    "--seed",
     "--fix-attempts",
     "--replay-mode",
     "--result-names",
     "--resume",
     "--level",
 )
-_MANAGED_BOOLEAN = ("--benchmark",)
+_MANAGED_BOOLEAN = ("--benchmark", "--no-seed")
 
 
 def _strip_managed(tokens: list[str]) -> list[str]:
@@ -82,6 +84,7 @@ def review_line(
             "--benchmark",
             "--benchmark-runs",
             str(protocol.benchmark.runs),
+            *_noise_flags(protocol),
             "--fix-attempts",
             str(protocol.benchmark.fix_attempts),
             "--replay-mode",
@@ -89,6 +92,20 @@ def review_line(
         ]
         rebuilt += _result_names_flag(result_names)
     return " ".join(rebuilt)
+
+
+def _noise_flags(protocol: ProtocolConfig) -> list[str]:
+    """How often the original is replayed, and how every replay is seeded.
+
+    Both stated rather than left to the extension's defaults: they decide
+    what counts as a correct result, and a record has to say what it used.
+    """
+    seed = protocol.benchmark.seed
+    return [
+        "--baseline-runs",
+        str(protocol.benchmark.baseline_runs),
+        *(["--no-seed"] if seed is None else ["--seed", str(seed)]),
+    ]
 
 
 def _result_names_flag(result_names: list[str] | None) -> list[str]:
@@ -124,6 +141,7 @@ def resume_benchmark_line(
             "--benchmark",
             "--benchmark-runs",
             str(protocol.benchmark.runs),
+            *_noise_flags(protocol),
             "--fix-attempts",
             str(protocol.benchmark.fix_attempts),
             "--replay-mode",

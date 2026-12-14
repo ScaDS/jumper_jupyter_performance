@@ -55,6 +55,34 @@ def test_review_line_states_the_usecase_s_result_names():
     assert "--result-names answers" in line
 
 
+def test_review_line_states_how_the_original_is_replayed_and_seeded():
+    line = review_line(
+        base_line=NOTEBOOK_LINE + " --seed 5 --no-seed --baseline-runs 9",
+        ablation_id="base",
+        replay_mode="full",
+        protocol=ProtocolConfig(),
+        target_cell_index=1,
+    )
+
+    # The protocol's, not the notebook's: they decide what counts as correct.
+    assert "--baseline-runs 5" in line
+    assert line.count("--baseline-runs") == 1
+    assert "--seed 0" in line
+    assert line.count("--seed") == 1
+    assert "--no-seed" not in line
+
+
+def test_an_unseeded_protocol_says_so():
+    protocol = ProtocolConfig()
+    protocol.benchmark.seed = None
+
+    line = resume_benchmark_line("abc123", "full", protocol)
+
+    assert "--no-seed" in line
+    assert "--seed " not in line
+    assert "--baseline-runs 5" in line
+
+
 def test_review_line_omits_the_flag_when_the_usecase_named_nothing():
     # Stating it empty would read as though the experiment had configured
     # something; it means the same as leaving it off, so it is left off.

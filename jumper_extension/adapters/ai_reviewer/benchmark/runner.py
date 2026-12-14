@@ -47,6 +47,7 @@ class BenchmarkRunner:
         adapter: LanguageAdapter | None = None,
         replay_mode: str = FULL,
         keep_perf_series: bool = False,
+        seed: int | None = None,
     ):
         self.prefix_cells = prefix_cells
         self.interval = interval
@@ -65,6 +66,7 @@ class BenchmarkRunner:
                 interval=self.interval,
                 work_dir=self._work_dir,
                 adapter=self.adapter,
+                seed=seed,
             ),
         )
         self._prepared = False

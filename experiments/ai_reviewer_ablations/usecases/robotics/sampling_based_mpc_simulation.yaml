@@ -8,6 +8,9 @@ preconditions:
   - A CUDA device is available, or planning falls back to CPU
 
 benchmark:
+  # No result_names: the cell binds no result - render_episode's trajectory is
+  # never assigned - so only its inputs can be compared and every verdict on
+  # it stays effectively unverified until the cell binds what it computes.
   # A live CUDA context and an EGL renderer both rule out forking the prefix.
   replay_mode: full
   extra_replay_modes: []

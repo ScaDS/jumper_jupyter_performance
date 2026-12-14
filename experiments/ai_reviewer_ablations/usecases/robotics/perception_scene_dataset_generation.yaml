@@ -15,6 +15,8 @@ workspace:
   mode: per_pass
 
 benchmark:
+  # The rendered images: what the cell exists to produce.
+  result_names: [background_static_rgb, background_dynamic_rgb, frames_static_rgb, frames_dynamic_rgb]
   replay_mode: full
   # The renderer holds an EGL context; do not fork it into a child.
   extra_replay_modes: []

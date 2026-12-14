@@ -21,6 +21,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
 from jumper_extension.adapters.ai_reviewer.benchmark.models import FAILED, OK, TIMEOUT
+from jumper_extension.adapters.ai_reviewer.benchmark.seeding import SEED_ENV, env_for
 from jumper_extension.adapters.ai_reviewer.language import LanguageAdapter
 
 # The replay modes ``ai.benchmark.replay.mode`` accepts. FULL always works and
@@ -52,6 +53,8 @@ class ReplayContext:
     interval: float
     work_dir: str
     adapter: LanguageAdapter
+    # Seed for every generator a replay can reach; None leaves them to entropy.
+    seed: int | None = None
 
 
 @dataclass
@@ -142,7 +145,12 @@ class ReplayStrategy(ABC):
         user's home. Here they land next to the script and zip they describe,
         which is where anyone debugging a failed replay would look.
         """
-        return {**os.environ, "JUMPER_LOG_DIR": self.context.work_dir}
+        env = {**os.environ, "JUMPER_LOG_DIR": self.context.work_dir}
+        # Set or cleared explicitly: an inherited value must not seed a replay
+        # whose benchmark asked for none.
+        env.pop(SEED_ENV, None)
+        env.update(env_for(self.context.seed))
+        return env
 
 
 def tail(text: str) -> str:

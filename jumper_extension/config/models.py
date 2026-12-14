@@ -175,6 +175,20 @@ class AIBenchmarkReplayConfig(BaseModel):
 class AIBenchmarkConfig(BaseModel):
     """Parameters for replaying and timing the suggestions of a review."""
     runs: int = 3
+    # Replays of the original cell. More than a variant gets, because their
+    # spread is the noise band: from three runs it is either too narrow by
+    # chance or has to be made very wide to be safe; five are enough for k=2.
+    baseline_runs: int = 5
+    # A variant's result statistic may sit this many times the original's
+    # run-to-run spread away from the original's mean (on top of rel_tol).
+    noise_k: float = 2.0
+    # Relative floor for comparing results: what reordering arithmetic does
+    # to the last bits. The low-precision one applies to float32/16 values.
+    rel_tol: float = 1e-5
+    low_precision_rel_tol: float = 1e-3
+    # Seed random, numpy and torch identically in every replay, so a
+    # stochastic cell repeats itself; None leaves them to entropy.
+    seed: int | None = 0
     fix_attempts: int = 3
     # Finer than the live monitor's: a successful optimization is often too
     # short to be sampled at 1s, and would come back with no metrics at all.

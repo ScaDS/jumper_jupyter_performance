@@ -23,6 +23,17 @@ suggestions:
 benchmark:
   # Timed replays per suggestion; the first is dropped as warm-up.
   runs: 3
+  # Timed replays of the original cell. Their spread is the noise band each
+  # suggestion's results may drift within, so the original gets more of them.
+  baseline_runs: 5
+  # How many times that spread a result statistic may drift, on top of rel_tol.
+  noise_k: 2.0
+  # Relative floors for result comparison; the second applies to float32/16.
+  rel_tol: 1.0e-5
+  low_precision_rel_tol: 1.0e-3
+  # Seed random/numpy/torch identically in every replay (null: leave to
+  # entropy). Override per-run with --seed N / --no-seed.
+  seed: 0
   # LLM repair rounds before a suggestion is reported as failed.
   fix_attempts: 3
   # Sampling interval for benchmark replays, finer than the live monitor's so

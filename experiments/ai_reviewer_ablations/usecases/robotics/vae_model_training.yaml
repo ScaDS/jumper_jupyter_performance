@@ -24,6 +24,9 @@ environment:
   MNIST_ROOT: ${workspace}/data
 
 benchmark:
+  # The trained weights: the module is summarised by all its parameters, so a
+  # rewrite is held to the model it trains, not to the constants it sets.
+  result_names: [vae]
   # CUDA contexts do not survive fork; keep this usecase on the full replay.
   replay_mode: full
   extra_replay_modes: []

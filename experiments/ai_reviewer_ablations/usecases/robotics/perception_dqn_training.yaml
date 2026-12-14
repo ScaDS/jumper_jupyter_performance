@@ -10,6 +10,10 @@ preconditions:
   - Enough disk for the LazyMemmapStorage backing file
 
 benchmark:
+  # Per-episode rewards. CarRacing draws its track from the env's own
+  # generator, which the replay seed does not reach (reset() is unseeded), so
+  # these vary from run to run and the noise band has to absorb that.
+  result_names: [episode_rewards_perception_dqn]
   # CUDA contexts do not survive fork, and the memmap storage is per-process.
   replay_mode: full
   extra_replay_modes: []

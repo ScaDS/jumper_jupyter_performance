@@ -83,8 +83,17 @@ class BenchmarkResult:
     # Per replay, the timed cell's perf samples (see ``RunOutcome.perf_series``);
     # empty unless ``ai.benchmark.keep_perf_series`` is on.
     run_perf_series: list[dict] = dataclasses.field(default_factory=list)
-    # The result signatures of the last replay - the ones the verdict compared.
+    # For a variant, the result signatures of its last replay; for the
+    # baseline, the mean over its replays - what every variant was held to.
     fingerprints: dict = dataclasses.field(default_factory=dict)
+    # Every replay's signatures, in order.
+    run_fingerprints: list[dict] = dataclasses.field(default_factory=list)
+    # Baseline only: per name, how far each statistic ranged across its runs.
+    # The verdict allowed ``noise_k`` times this on top of the relative floor.
+    noise_spread: dict = dataclasses.field(default_factory=dict)
+    # Baseline only: names whose kind or shape changed between its own runs,
+    # left out of the correctness check.
+    unstable_names: list[str] = dataclasses.field(default_factory=list)
     # Every version tried: the model's own, then each repair.
     attempt_history: list[AttemptRecord] = dataclasses.field(default_factory=list)
 

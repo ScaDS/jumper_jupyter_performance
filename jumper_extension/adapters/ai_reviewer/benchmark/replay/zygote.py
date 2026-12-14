@@ -42,7 +42,7 @@ import time
 import traceback
 from pathlib import Path
 
-from jumper_extension.adapters.ai_reviewer.benchmark import fingerprint
+from jumper_extension.adapters.ai_reviewer.benchmark import fingerprint, seeding
 from jumper_extension.adapters.ai_reviewer.benchmark.models import FAILED, OK, TIMEOUT
 from jumper_extension.adapters.ai_reviewer.benchmark.replay.lifetime import (
     die_with_parent,
@@ -491,6 +491,10 @@ class Zygote:
             pass
 
         try:
+            # The full replay reseeds right before the cell under test; a fork
+            # child has to as well, or it would start from wherever the zygote's
+            # prefix left the generators. A no-op unless a seed was asked for.
+            seeding.apply()
             compiled = compile(code, "<cell under test>", "exec")
             # Before the start mark: resolving inherited pages is the fork's
             # cost, not the cell's, and leaving it inside the window understates

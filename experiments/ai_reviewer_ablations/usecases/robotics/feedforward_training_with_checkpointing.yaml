@@ -18,6 +18,9 @@ workspace:
   mode: per_pass
 
 benchmark:
+  # What training produced: the loss curves, the best validation loss and the
+  # weights kept for it. The data tensors are inputs, not results.
+  result_names: [best_val_loss, losses_train, losses_val, best_model]
   # `fork` would inherit a live CUDA context into the child, which CUDA does
   # not support; keep this usecase on the full replay.
   replay_mode: full
