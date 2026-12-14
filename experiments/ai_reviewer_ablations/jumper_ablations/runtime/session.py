@@ -115,10 +115,13 @@ def _llm_config() -> dict:
         from jumper_extension.adapters.ai_reviewer.llm.client import (
             LLMClientConfig,
         )
+        from jumper_extension.config.loader import load_config
     except ImportError:
         return {}
     config = dataclasses.asdict(LLMClientConfig.from_config())
     config.pop("api_key", None)
+    # Not a client setting: the repair step caps its own requests with it.
+    config["fix_max_tokens"] = getattr(load_config().ai.llm, "fix_max_tokens", None)
     return config
 
 
