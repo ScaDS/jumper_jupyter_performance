@@ -11,39 +11,16 @@ input in ``answers``), and text has no rounding to forgive. It is compared
 exactly, token by token, so that only whitespace may differ - the same rule
 the ECCO calibration applies to the slow and fast programs.
 
-A list or tuple of numbers - per-episode rewards, a loss curve - is summarised
-like an array of its length, and a torch module by the statistics of all its
-floating-point parameters and buffers together, so a training cell is verified
-by the model it trained rather than only by the constants it set.
-
 A value this cannot summarise - a dict, an object, a list of anything else -
 has no signature at all, and a cell whose result is one of those is verified
 by whatever else it binds.
-
-Tolerances come in two parts. A relative floor absorbs what reordering the
-arithmetic does to the last bits, wider for single and half precision. On top
-of it, a noise band: the original is measured several times, and each
-statistic may drift by ``k`` times the spread those runs showed among
-themselves - a stochastic cell is held to how much it disagrees with itself,
-not to the exact value one replay happened to draw.
 """
 import ast
 import hashlib
 import json
 import math
-import numbers
 
 REL_TOL = 1e-6
-
-# The floor for values held in single or half precision. Reordering a float32
-# reduction moves it by far more than 1e-6, and a band drawn from a few runs
-# can be zero when they happened to agree, so this is what keeps an honest
-# vectorisation of a float32 cell from reading as a wrong answer.
-LOW_PRECISION_REL_TOL = 1e-3
-
-_LOW_PRECISION_DTYPES = ("float16", "bfloat16", "float32", "half")
-
-_STATS = ("mean", "std", "min", "max")
 
 MATCH = "match"
 DIFFERS = "differs"
@@ -92,10 +69,6 @@ def fingerprint(value) -> dict | None:
         return {"kind": "text", "len": len(value)}
     if isinstance(value, (list, tuple)) and all(isinstance(item, str) for item in value):
         return _text_sequence_fingerprint(value)
-    if isinstance(value, (list, tuple)) and value and all(_is_number(item) for item in value):
-        return _number_sequence_fingerprint(value)
-    if _is_torch_module(value):
-        return _module_fingerprint(value)
     if hasattr(value, "columns") and hasattr(value, "shape"):
         return {
             "kind": "frame",
@@ -113,79 +86,6 @@ def _text_sequence_fingerprint(items) -> dict:
         digest.update(" ".join(item.split()).encode("utf-8"))
         digest.update(b"\0")
     return {"kind": "text_sequence", "len": len(items), "sha1": digest.hexdigest()}
-
-
-def _is_number(item) -> bool:
-    """A real number that is not a bool: what a list of results is made of."""
-    return isinstance(item, numbers.Real) and not isinstance(item, bool)
-
-
-def _number_sequence_fingerprint(items) -> dict:
-    """Summarise a list of numbers as an array of its length would be."""
-    values = [float(item) for item in items]
-    count = len(values)
-    mean = math.fsum(values) / count
-    variance = math.fsum((value - mean) ** 2 for value in values) / count
-    return {
-        "kind": "array",
-        "shape": [count],
-        "dtype": "list",
-        "mean": mean,
-        "std": math.sqrt(variance),
-        "min": min(values),
-        "max": max(values),
-    }
-
-
-def _is_torch_module(value) -> bool:
-    """Duck-typed, so nothing here imports torch for a cell that never used it."""
-    return (
-        callable(getattr(value, "state_dict", None))
-        and callable(getattr(value, "parameters", None))
-        and type(value).__module__.split(".")[0] != "builtins"
-    )
-
-
-def _module_fingerprint(value) -> dict | None:
-    """All floating-point parameters and buffers of a module, as one array.
-
-    The weights are what a training cell produces; the module object itself
-    has no signature, and without this a cell that trains a model would be
-    verified by its learning rate alone.
-    """
-    tensors = [
-        tensor
-        for tensor in value.state_dict().values()
-        if getattr(tensor, "is_floating_point", lambda: False)()
-    ]
-    if not tensors:
-        return None
-    count = 0
-    total = 0.0
-    squares = 0.0
-    low = math.inf
-    high = -math.inf
-    for tensor in tensors:
-        flat = tensor.detach().double().reshape(-1)
-        if flat.numel() == 0:
-            continue
-        count += int(flat.numel())
-        total += float(flat.sum())
-        squares += float((flat * flat).sum())
-        low = min(low, float(flat.min()))
-        high = max(high, float(flat.max()))
-    if count == 0:
-        return None
-    mean = total / count
-    return {
-        "kind": "array",
-        "shape": [count],
-        "dtype": str(tensors[0].dtype),
-        "mean": mean,
-        "std": math.sqrt(max(squares / count - mean * mean, 0.0)),
-        "min": low,
-        "max": high,
-    }
 
 
 def _array_fingerprint(value) -> dict | None:
@@ -236,33 +136,16 @@ def load(path: str) -> dict:
         return json.load(handle)
 
 
-def compare(
-    baseline: dict | None,
-    variant: dict | None,
-    rel_tol: float = REL_TOL,
-    spread: dict | None = None,
-    k: float = 0.0,
-) -> str:
-    """Compare two fingerprints: MATCH, DIFFERS or UNVERIFIED.
-
-    *spread* is how far each statistic of *baseline* moved across the runs it
-    was drawn from (see :func:`reference_from`); a statistic of *variant* may
-    sit up to *k* times that far from it on top of the relative floor.
-    """
+def compare(baseline: dict | None, variant: dict | None, rel_tol: float = REL_TOL) -> str:
+    """Compare two fingerprints: MATCH, DIFFERS or UNVERIFIED."""
     if not baseline or not variant:
         return UNVERIFIED
     if baseline.get("kind") != variant.get("kind"):
         return DIFFERS
 
-    spread = spread or {}
     kind = baseline["kind"]
     if kind == "scalar":
-        return _compare_numbers(
-            baseline["value"],
-            variant["value"],
-            rel_tol,
-            k * spread.get("value", 0.0),
-        )
+        return _compare_numbers(baseline["value"], variant["value"], rel_tol)
     if kind == "text":
         return MATCH if baseline["len"] == variant["len"] else DIFFERS
     if kind == "text_sequence":
@@ -274,118 +157,28 @@ def compare(
             and baseline["columns"] == variant["columns"]
         )
         return MATCH if same else DIFFERS
-    return _compare_arrays(baseline, variant, rel_tol, spread, k)
+    return _compare_arrays(baseline, variant, rel_tol)
 
 
-def _compare_numbers(baseline, variant, rel_tol: float, abs_tol: float = 0.0) -> str:
+def _compare_numbers(baseline, variant, rel_tol: float) -> str:
     if isinstance(baseline, bool) or baseline is None or isinstance(variant, bool) or variant is None:
         return MATCH if baseline == variant else DIFFERS
     if math.isnan(baseline) and math.isnan(variant):
         return MATCH
-    close = math.isclose(baseline, variant, rel_tol=rel_tol, abs_tol=abs_tol)
-    return MATCH if close else DIFFERS
+    return MATCH if math.isclose(baseline, variant, rel_tol=rel_tol) else DIFFERS
 
 
-def _compare_arrays(
-    baseline: dict,
-    variant: dict,
-    rel_tol: float,
-    spread: dict,
-    k: float,
-) -> str:
+def _compare_arrays(baseline: dict, variant: dict, rel_tol: float) -> str:
     if baseline["shape"] != variant["shape"]:
         return DIFFERS
-    if not all(stat in baseline and stat in variant for stat in _STATS):
+    stats = ("mean", "std", "min", "max")
+    if not all(stat in baseline and stat in variant for stat in stats):
         # Shape matched but the values were never summarised.
         return UNVERIFIED
-    for stat in _STATS:
-        allowed = k * spread.get(stat, 0.0)
-        if _compare_numbers(baseline[stat], variant[stat], rel_tol, allowed) == DIFFERS:
+    for stat in stats:
+        if _compare_numbers(baseline[stat], variant[stat], rel_tol) == DIFFERS:
             return DIFFERS
     return MATCH
-
-
-def is_low_precision(print_: dict | None) -> bool:
-    """Whether *print_* summarises single- or half-precision values."""
-    dtype = str((print_ or {}).get("dtype", ""))
-    return any(name in dtype for name in _LOW_PRECISION_DTYPES)
-
-
-def reference_from(runs: list[dict]) -> tuple[dict, dict, list[str]]:
-    """Fold the fingerprints of several runs of one cell into one reference.
-
-    Returns ``(center, spread, unstable)``. *center* is a fingerprint per name
-    whose statistics are the mean over the runs; *spread* holds, per name, how
-    far each statistic ranged (max - min) across them - zero for a cell that
-    repeats itself exactly. A name whose structure changed from run to run - a
-    shape, a dtype, a text, a frame's columns - has no stable value to hold a
-    variant to; it is listed in *unstable* and left out of *center*, so it
-    neither verifies nor condemns anything.
-    """
-    runs = [run or {} for run in runs]
-    if not runs:
-        return {}, {}, []
-    if len(runs) == 1:
-        return dict(runs[0]), {}, []
-
-    center: dict = {}
-    spread: dict = {}
-    unstable: list[str] = []
-    for name, first in runs[0].items():
-        prints = [run.get(name) for run in runs]
-        if not first:
-            center[name] = first
-            continue
-        if any(not print_ for print_ in prints):
-            unstable.append(name)
-            continue
-        folded = _fold(prints)
-        if folded is None:
-            unstable.append(name)
-            continue
-        center[name], spread[name] = folded
-    return center, spread, unstable
-
-
-def _fold(prints: list[dict]) -> tuple[dict, dict] | None:
-    """Center and per-statistic spread of one name's fingerprints, or None."""
-    first = prints[0]
-    kind = first.get("kind")
-    if any(print_.get("kind") != kind for print_ in prints):
-        return None
-
-    if kind == "scalar":
-        values = [print_["value"] for print_ in prints]
-        if not all(_is_number(value) for value in values):
-            return (first, {}) if all(value == values[0] for value in values) else None
-        finite = [value for value in values if not math.isnan(value)]
-        if len(finite) != len(values):
-            return (first, {}) if not finite else None
-        return (
-            {**first, "value": math.fsum(values) / len(values)},
-            {"value": max(values) - min(values)},
-        )
-
-    if kind == "array":
-        if any(
-            print_.get("shape") != first.get("shape")
-            or print_.get("dtype") != first.get("dtype")
-            for print_ in prints
-        ):
-            return None
-        if not all(stat in print_ for print_ in prints for stat in _STATS):
-            return first, {}
-        center = dict(first)
-        ranges = {}
-        for stat in _STATS:
-            values = [print_[stat] for print_ in prints]
-            center[stat] = math.fsum(values) / len(values)
-            ranges[stat] = max(values) - min(values)
-        return center, ranges
-
-    # Text, text sequences and frames have no statistic to average: they are
-    # either the same every time or not something a variant can be held to.
-    return (first, {}) if all(print_ == first for print_ in prints) else None
 
 
 def describe_divergence(baseline: dict, variant: dict, names: list[str]) -> str:
@@ -424,12 +217,7 @@ def _describe(print_: dict | None) -> str:
 
 
 def compare_all(
-    baseline: dict,
-    variant: dict,
-    rel_tol: float = REL_TOL,
-    spread: dict | None = None,
-    k: float = 0.0,
-    low_precision_rel_tol: float | None = None,
+    baseline: dict, variant: dict, rel_tol: float = REL_TOL
 ) -> tuple[str, list[str], list[str]]:
     """Verdict over every captured name, the names that diverged, and the
     names the variant no longer binds at all.
@@ -445,15 +233,10 @@ def compare_all(
     indistinguishable from "nothing here could be compared". The difference
     is the whole diagnosis: a missing ``answers`` is a broken rewrite, a
     missing ``MOD`` is a constant that moved inside a function.
-
-    *spread* and *k* widen each name's tolerance by the noise its baseline
-    showed (see :func:`reference_from`); *low_precision_rel_tol*, when given,
-    replaces *rel_tol* for names held in single or half precision.
     """
     if not baseline:
         return UNVERIFIED, [], []
 
-    spread = spread or {}
     differing: list[str] = []
     missing: list[str] = []
     verdict = MATCH
@@ -465,10 +248,7 @@ def compare_all(
             missing.append(name)
             continue
         compared += 1
-        tolerance = rel_tol
-        if low_precision_rel_tol is not None and is_low_precision(expected):
-            tolerance = max(rel_tol, low_precision_rel_tol)
-        result = compare(expected, variant[name], tolerance, spread.get(name), k)
+        result = compare(expected, variant[name], rel_tol)
         if result == DIFFERS:
             differing.append(name)
         elif result == UNVERIFIED and verdict == MATCH:

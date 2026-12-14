@@ -147,8 +147,6 @@ class AIReviewer:
         options = state["benchmark_options"]
         checks = resolve_checks(adapter, defaults.checks, options.get("checks"))
         runs = options.get("runs") or defaults.runs
-        baseline_runs = options.get("baseline_runs") or defaults.baseline_runs
-        seed = options["seed"] if "seed" in options else defaults.seed
         fix_attempts = options.get("fix_attempts") or defaults.fix_attempts
         result_names = options.get("result_names")
         if result_names is None:
@@ -160,13 +158,11 @@ class AIReviewer:
             adapter=adapter,
             replay_mode=options.get("replay_mode") or defaults.replay.mode,
             keep_perf_series=defaults.keep_perf_series,
-            seed=seed,
         )
         logger.info(
             f"[JUmPER]: benchmarking {len(state['suggestions'])} suggestion(s) against cell "
             f"{target_index}; each replays {len(prefix_cells)} preceding cell(s) "
-            f"{baseline_runs} time(s) for the original and {runs} per suggestion. "
-            "This can take a while."
+            f"{runs} time(s). This can take a while."
         )
         return BenchmarkOrchestrator(
             runner=runner,
@@ -178,10 +174,6 @@ class AIReviewer:
             checks=checks,
             cross_check=defaults.replay.cross_check,
             result_names=result_names,
-            baseline_runs=baseline_runs,
-            noise_k=defaults.noise_k,
-            rel_tol=defaults.rel_tol,
-            low_precision_rel_tol=defaults.low_precision_rel_tol,
         )
 
     def _cell_language(self, index: int) -> str:

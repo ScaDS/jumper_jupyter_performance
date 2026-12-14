@@ -27,25 +27,14 @@ card reports a verdict instead of a promise.
 1. **Replays the prefix** — every cell before the target — so the cell has the
    state it depends on. This is what makes a benchmark slow; see
    [Replay modes](replay-modes.md).
-2. **Times the original**, then each option, one at a time. The original is
-   replayed `baseline_runs` times (5), each option `runs` times (3); the first
-   run is dropped as warm-up and the median reported. Every replay seeds
-   `random`, `numpy` and `torch` the same way (`seed`, 0), before the prefix
-   and again right before the cell, so a stochastic cell repeats itself.
+2. **Times the original**, then each option, one at a time. `runs` replays each,
+   the first dropped as warm-up, and the median reported.
 3. **Compares results.** The values the cell binds at top level are reduced to
    statistical signatures (shape, dtype, mean, std, min, max) and checked
-   against the original's. A list of numbers is summarised like an array, and a
-   torch module by all of its weights, so a training cell is held to the model
-   it trained. A dict or another object carries no signal, and a cell whose
-   result is one of those is verified by whatever else it binds.
-
-   Exact equality is not required — reordering a sum is what vectorizing
-   *does*. Each statistic may differ from the mean of the original's runs by a
-   relative floor (`rel_tol`, 1e-5; `low_precision_rel_tol`, 1e-3, for float32
-   and smaller) plus `noise_k` (2) times how far it ranged across those runs.
-   A seeded CPU cell repeats exactly and gets only the floor; a GPU cell, or
-   one whose randomness the seed does not reach, gets the band its own noise
-   earns. Every run of an option has to land inside it, not only the last.
+   against the original's. Exact equality is not required — reordering a sum is
+   what vectorizing *does*. A value with no signature — a list, a dict, an
+   object — carries no signal, and a cell whose result is one of those is
+   verified by whatever else it binds.
 
    By default every binding counts, because nothing here can tell the cell's
    result from its bookkeeping. Name the result with `--result-names` and only
@@ -96,10 +85,6 @@ an estimate of what is left.
 | Argument | Config key | Default |
 |---|---|---|
 | `--benchmark-runs N` | `ai.benchmark.runs` | 3 |
-| `--baseline-runs N` | `ai.benchmark.baseline_runs` | 5 — never fewer than `runs` |
-| `--seed N` / `--no-seed` | `ai.benchmark.seed` | 0 |
-| — | `ai.benchmark.noise_k` | 2 — band width in run-to-run spreads of the original |
-| — | `ai.benchmark.rel_tol` / `low_precision_rel_tol` | 1e-5 / 1e-3 |
 | `--fix-attempts N` | `ai.benchmark.fix_attempts` | 3 |
 | `--replay-mode MODE` | `ai.benchmark.replay.mode` | `full` — see [Replay modes](replay-modes.md) |
 | `--check` / `--skip-check` | `ai.benchmark.checks` | all steps on |
@@ -141,8 +126,3 @@ benchmark still repairs suggestions that do not parse — it just reports
   [caveat](replay-modes.md#caveat-memory-metrics-under-fork).
 - **The comparison is statistical.** Two results with the same shape and the
   same summary statistics are reported as matching.
-- **The band is only as good as the original's noise.** Five runs estimate it
-  roughly; a result whose randomness the seed does not reach (an environment
-  with its own generator, say) gets a wide band, and a small real change can
-  hide in it. Deterministic GPU kernels are not forced: they would time a
-  different program.

@@ -79,16 +79,8 @@ class BenchmarkRecord(BaseModel):
     run_durations_s: list[float | None] = Field(default_factory=list)
     # Wall-clock of each whole replay, prefix and process start included.
     run_wall_s: list[float | None] = Field(default_factory=list)
-    # For a variant, the result signatures of its last replay; for the
-    # baseline, their mean over its replays - what every variant was held to.
+    # The result signatures the verdict compared, from the last replay.
     fingerprints: dict = Field(default_factory=dict)
-    # Every replay's signatures in order, so a verdict can be judged again
-    # offline - against the pool of all the original's runs, for one.
-    run_fingerprints: list[dict] = Field(default_factory=list)
-    # Baseline only: per name, how far each statistic ranged across its runs.
-    noise_spread: dict = Field(default_factory=dict)
-    # Baseline only: names whose kind or shape changed between its own runs.
-    unstable_names: list[str] = Field(default_factory=list)
     # Every version tried: the model's own first, then each repair.
     attempt_history: list[BenchmarkAttemptRecord] = Field(default_factory=list)
 

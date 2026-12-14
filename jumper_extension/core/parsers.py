@@ -120,32 +120,6 @@ def build_ai_review_parser() -> argparse.ArgumentParser:
         help="Timed replays per suggestion; the first is dropped as warm-up",
     )
     parser.add_argument(
-        "--baseline-runs",
-        type=int,
-        default=None,
-        metavar="N",
-        help=(
-            "Timed replays of the original cell. More than per suggestion: the "
-            "spread of these runs is the noise band a suggestion's results may "
-            "drift within"
-        ),
-    )
-    parser.add_argument(
-        "--seed",
-        type=int,
-        default=None,
-        metavar="N",
-        help=(
-            "Seed random, numpy and torch the same way in every replay, so a "
-            "stochastic cell repeats itself. Use --no-seed to leave them to entropy"
-        ),
-    )
-    parser.add_argument(
-        "--no-seed",
-        action="store_true",
-        help="Do not seed the replays, whatever the config says",
-    )
-    parser.add_argument(
         "--fix-attempts",
         type=int,
         default=None,

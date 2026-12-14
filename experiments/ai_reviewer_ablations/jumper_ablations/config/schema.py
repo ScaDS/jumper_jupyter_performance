@@ -81,13 +81,6 @@ class BenchmarkProtocol(BaseModel):
     # The reviewer's median drops the first run, so one measured repetition
     # needs two.
     runs: int = Field(default=7, ge=2)
-    # Replays of the original. Their spread is the noise band a variant's
-    # results may drift within, so they get more than a variant; the reviewer
-    # never measures the original fewer times than ``runs``.
-    baseline_runs: int = Field(default=5, ge=2)
-    # Seed for random/numpy/torch in every replay; None leaves them to
-    # entropy. Stated on every command line, so a record says what it used.
-    seed: int | None = 0
     fix_attempts: int = Field(default=3, ge=0)
     # A variant is killed past this multiple of the original's duration. The
     # magic has no flag for it, so the harness sets it in the kernel; None

@@ -156,8 +156,8 @@ def test_a_list_of_answers_is_compared_token_by_token():
 
 
 def test_a_list_of_anything_else_has_no_signature():
+    assert fp.fingerprint([1.0, 2.0]) is None
     assert fp.fingerprint(["a", 1]) is None
-    assert fp.fingerprint([[1.0], [2.0]]) is None
     assert fp.compare_all({"x": None}, {"x": None}) == (fp.UNVERIFIED, [], [])
 
 

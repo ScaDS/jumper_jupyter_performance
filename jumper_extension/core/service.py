@@ -1027,16 +1027,11 @@ def _benchmark_options(args) -> dict:
     """Per-run benchmark overrides; absent flags fall back to the config."""
     options = {
         "runs": args.benchmark_runs,
-        "baseline_runs": getattr(args, "baseline_runs", None),
         "fix_attempts": args.fix_attempts,
-        "seed": getattr(args, "seed", None),
         "replay_mode": getattr(args, "replay_mode", None),
         "result_names": _result_names(getattr(args, "result_names", None)),
     }
     resolved = {key: value for key, value in options.items() if value is not None}
-    if getattr(args, "no_seed", False):
-        # Explicitly off, which the config's seed must not override.
-        resolved["seed"] = None
     checks = _check_overrides(args)
     if checks:
         resolved["checks"] = checks

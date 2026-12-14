@@ -25,12 +25,9 @@ def humanize(seconds: float) -> str:
 class BenchmarkProgress:
     """Reports what the benchmark is doing, and how much of it is left."""
 
-    def __init__(self, total_variants: int, runs: int, baseline_runs: int | None = None):
+    def __init__(self, total_variants: int, runs: int):
         self.total_variants = total_variants
         self.runs = runs
-        # The original is measured more often than a variant: its runs are what
-        # the noise band is drawn from, not just a median.
-        self.baseline_runs = baseline_runs or runs
         self.measured = 0
         self.failed = 0
         self._started = time.perf_counter()
@@ -40,7 +37,7 @@ class BenchmarkProgress:
     def baseline_run(self, index: int) -> None:
         logger.info(
             f"[JUmPER]: benchmark: measuring the original cell "
-            f"(run {index + 1}/{self.baseline_runs})"
+            f"(run {index + 1}/{self.runs})"
         )
 
     def baseline_done(self, duration: float, walls: list[float]) -> None:

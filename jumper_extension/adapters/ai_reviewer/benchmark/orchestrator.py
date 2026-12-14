@@ -93,10 +93,6 @@ class BenchmarkOrchestrator:
         checks: CheckPlan | None = None,
         cross_check: bool = True,
         result_names: tuple[str, ...] | list[str] | None = None,
-        baseline_runs: int | None = None,
-        noise_k: float = 2.0,
-        rel_tol: float = fingerprint.REL_TOL,
-        low_precision_rel_tol: float | None = fingerprint.LOW_PRECISION_REL_TOL,
     ):
         self.runner = runner
         self.fix_fn = fix_fn
@@ -113,25 +109,12 @@ class BenchmarkOrchestrator:
         # Defaults to every step on, so nothing is skipped unless asked.
         self.checks = checks or all_active()
         self.runs = max(1, runs)
-        # The original is measured more often than each variant: its runs are
-        # where the noise band comes from, and a band drawn from three runs is
-        # either too narrow by chance or has to be made very wide to be safe.
-        # Never fewer than a variant gets, whatever was asked for.
-        self.baseline_runs = max(self.runs, baseline_runs or runs)
-        # How many times the spread the original showed across its own runs a
-        # variant's statistic may drift, on top of the relative floor.
-        self.noise_k = noise_k
-        self.rel_tol = rel_tol
-        self.low_precision_rel_tol = low_precision_rel_tol
         self.fix_attempts = max(1, fix_attempts)
         self.timeout_factor = timeout_factor
         # label -> the code that was actually measured, once repairs settled
         self.final_code: dict[str, str] = {}
-        self.progress = BenchmarkProgress(0, self.runs, self.baseline_runs)
+        self.progress = BenchmarkProgress(0, self.runs)
         self._position: dict[str, int] = {}
-        # Per name, how far each statistic of the original ranged across its
-        # runs; set once the baseline is measured.
-        self._spread: dict = {}
 
     def run(self, baseline_code: str, variants: list[tuple[str, str]]) -> dict:
         """Score each ``(label, code)`` variant the best the active checks allow.
@@ -209,7 +192,7 @@ class BenchmarkOrchestrator:
 
     def _run_timed(self, baseline_code: str, variants: list[tuple[str, str]]) -> dict:
         """The full benchmark: measure the baseline, then time and verify each variant."""
-        self.progress = BenchmarkProgress(len(variants), self.runs, self.baseline_runs)
+        self.progress = BenchmarkProgress(len(variants), self.runs)
         self._position = {label: index for index, (label, _) in enumerate(variants, start=1)}
 
         # Before the active strategy prepares anything, so the two never hold the
@@ -221,7 +204,6 @@ class BenchmarkOrchestrator:
             BASELINE_LABEL,
             timeout=None,
             on_run=self.progress.baseline_run,
-            runs=self.baseline_runs,
         )
         if isinstance(baseline_runs, RunOutcome):
             logger.warning(_baseline_failure(baseline_runs))
@@ -229,25 +211,15 @@ class BenchmarkOrchestrator:
 
         duration, metrics = median_of(baseline_runs)
         self.progress.baseline_done(duration, _walls(baseline_runs))
-        prints, self._spread, unstable = fingerprint.reference_from(
-            [run.fingerprints for run in baseline_runs]
-        )
-        self._warn_unstable(unstable)
         baseline = BenchmarkResult(
             label=BASELINE_LABEL,
             status=OK,
             duration_s=duration,
             metrics=metrics,
             correctness=fingerprint.MATCH,
-            **{
-                **_per_run(baseline_runs),
-                # What every variant is held to: the mean over the runs, not
-                # whichever replay happened to come last.
-                "fingerprints": prints,
-            },
-            noise_spread=self._spread,
-            unstable_names=unstable,
+            **_per_run(baseline_runs),
         )
+        prints = baseline_runs[-1].fingerprints
         self._check_declared_results(prints)
         self._compare_with_reference(reference, duration, prints)
         timeout = self._timeout_from(baseline_runs, duration)
@@ -302,12 +274,8 @@ class BenchmarkOrchestrator:
             self.runner.fall_back(reason)
             raise StrategyChanged(reason)
 
-        # Every binding, not just the declared results: lost state shows up
-        # wherever it shows up, and the band still forgives the original's noise.
-        verdict, differing, missing = self._compare(
-            prints,
-            reference.fingerprints,
-            scoped=False,
+        verdict, differing, missing = fingerprint.compare_all(
+            reference.fingerprints, prints
         )
         if differing or missing:
             # The same code ran both ways. Values that differ mean the mode
@@ -439,10 +407,7 @@ class BenchmarkOrchestrator:
         )
         outstanding = len(pending) + len(repairing)
         if isinstance(outcome, list):
-            lost = self._lost_results(
-                baseline_prints,
-                _bound_everywhere(outcome),
-            )
+            lost = self._lost_results(baseline_prints, outcome[-1].fingerprints)
             if lost:
                 # It ran, and it produced none of what the cell is for. This is
                 # not a slow or a wrong measurement, it is no measurement: the
@@ -462,7 +427,7 @@ class BenchmarkOrchestrator:
             if diverged:
                 candidate.error = fingerprint.describe_divergence(
                     baseline_prints,
-                    _first_diverging(outcome, verdict),
+                    outcome[-1].fingerprints,
                     verdict.differing_names,
                 )
             candidate.note(
@@ -645,17 +610,10 @@ class BenchmarkOrchestrator:
         candidate.error = result.error
         return False
 
-    def _measure(
-        self,
-        code: str,
-        label: str,
-        timeout: float | None,
-        on_run=None,
-        runs: int | None = None,
-    ):
+    def _measure(self, code: str, label: str, timeout: float | None, on_run=None):
         """Time *code* ``runs`` times, or return the outcome that stopped it."""
         outcomes = []
-        for index in range(runs or self.runs):
+        for index in range(self.runs):
             if on_run is not None:
                 on_run(index)
             outcome = self.runner.run_once(code, tag=f"{label}_{index}", timeout=timeout)
@@ -677,25 +635,13 @@ class BenchmarkOrchestrator:
         baseline_duration: float,
         baseline_prints: dict,
     ) -> BenchmarkResult:
-        """Time and correctness of one variant, judged over every one of its runs.
-
-        Every run has to land inside the original's band, not only the last
-        one: a variant whose results wander is not one whose answer can be
-        trusted, and the band was drawn from the original's runs on exactly
-        this footing.
-        """
         duration, metrics = median_of(outcomes)
-        correctness = fingerprint.MATCH
-        differing: list[str] = []
-        missing: list[str] = []
-        for outcome in outcomes:
-            verdict, run_differing, run_missing = self._compare(
-                baseline_prints,
-                outcome.fingerprints,
-            )
-            differing.extend(name for name in run_differing if name not in differing)
-            missing.extend(name for name in run_missing if name not in missing)
-            correctness = _worse(correctness, verdict)
+        baseline_scope, variant_scope = self._compared_scope(
+            baseline_prints, outcomes[-1].fingerprints
+        )
+        correctness, differing, missing = fingerprint.compare_all(
+            baseline_scope, variant_scope
+        )
         return BenchmarkResult(
             label=candidate.label,
             status=OK,
@@ -708,67 +654,6 @@ class BenchmarkOrchestrator:
             missing_names=missing,
             **_per_run(outcomes),
         )
-
-    def _compare(
-        self,
-        baseline_prints: dict,
-        prints: dict,
-        scoped: bool = True,
-    ) -> tuple[str, list[str], list[str]]:
-        """One run's verdict against the original, within the declared scope."""
-        baseline_scope, variant_scope = (
-            self._compared_scope(baseline_prints, prints)
-            if scoped
-            else (baseline_prints, prints)
-        )
-        return fingerprint.compare_all(
-            baseline_scope,
-            variant_scope,
-            rel_tol=self.rel_tol,
-            spread=self._spread,
-            k=self.noise_k,
-            low_precision_rel_tol=self.low_precision_rel_tol,
-        )
-
-    def _warn_unstable(self, unstable: list[str]) -> None:
-        """Say which results the original could not reproduce in its own runs."""
-        if not unstable:
-            return
-        logger.warning(
-            "[JUmPER]: the original cell bound a different kind of value for "
-            f"{', '.join(unstable)} from one run to the next (a shape, a type or "
-            "a text changed), so nothing can be held to it and it is left out of "
-            "the correctness check."
-        )
-
-
-_SEVERITY = {fingerprint.MATCH: 0, fingerprint.UNVERIFIED: 1, fingerprint.DIFFERS: 2}
-
-
-def _worse(current: str, verdict: str) -> str:
-    """The less favourable of two verdicts."""
-    return verdict if _SEVERITY.get(verdict, 0) > _SEVERITY.get(current, 0) else current
-
-
-def _first_diverging(outcomes: list[RunOutcome], verdict: BenchmarkResult) -> dict:
-    """The fingerprints of the first run that showed one of the divergences.
-
-    The repair is told what one concrete run produced; the last run may well
-    have been one of the ones that happened to land inside the band.
-    """
-    names = set(verdict.differing_names)
-    for outcome in outcomes:
-        if names & set(outcome.fingerprints):
-            return outcome.fingerprints
-    return outcomes[-1].fingerprints
-
-
-def _bound_everywhere(outcomes: list[RunOutcome]) -> dict:
-    """Fingerprints of names every run bound - a name one run lost is lost."""
-    common = dict(outcomes[-1].fingerprints)
-    for outcome in outcomes[:-1]:
-        common = {name: value for name, value in common.items() if name in outcome.fingerprints}
-    return common
 
 
 def _per_run(outcomes: list[RunOutcome]) -> dict:
@@ -784,9 +669,6 @@ def _per_run(outcomes: list[RunOutcome]) -> dict:
         "run_wall_s": [outcome.wall_s for outcome in outcomes],
         "run_perf_series": series if any(series) else [],
         "fingerprints": outcomes[-1].fingerprints,
-        # Every run's, so a verdict can be re-judged later against a wider
-        # band - the pool of all the original's runs of an experiment, say.
-        "run_fingerprints": [outcome.fingerprints for outcome in outcomes],
     }
 
 

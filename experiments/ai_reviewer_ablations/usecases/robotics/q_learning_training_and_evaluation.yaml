@@ -6,8 +6,6 @@ preconditions:
   - No GPU is needed; pygame and gymnasium are importable
 
 benchmark:
-  # The learned Q-table and the episode lengths it yields.
-  result_names: [Q_pi_hat, episode_lengths, length_test_episodes]
   replay_mode: full
   # The prefix is imports and a 200-iteration dynamic-programming solve, so a
   # fast replay mode would save little and this payload is CPU-only anyway.
