@@ -12,14 +12,20 @@ On the cluster, from the experiment root:
 python -m monitor --port 8765
 ```
 
-It binds to loopback only. From your own machine:
+It binds to loopback only, so the tunnel from your own machine must end on
+the very login node it runs on - not just the same cluster. It prints that
+command on start, for example:
 
 ```bash
-ssh -N -L 8765:localhost:8765 <user>@login2.romeo.hpc.tu-dresden.de
+ssh -N -L 8765:localhost:8765 <user>@login2.barnard.hpc.tu-dresden.de
 ```
 
 then open <http://localhost:8765/>. Rendering happens in your browser; only
 JSON crosses the network.
+
+The host in that command is the node's own full name. `--login-host <host>`
+replaces it when that name is not the one reachable from outside (an ssh
+alias, a jump host).
 
 `--results <dir>` points it elsewhere; the default follows
 `JUMPER_ABLATION_STORAGE`, then the experiment's own `results/`.

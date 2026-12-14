@@ -14,8 +14,10 @@ directory holds the prompts and answers of every generation.
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import mimetypes
+import socket
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -169,16 +171,23 @@ class MonitorHandler(BaseHTTPRequestHandler):
         return
 
 
-def serve(results_root: Path, port: int, host: str = "127.0.0.1") -> None:
+def serve(
+    results_root: Path,
+    port: int,
+    host: str = "127.0.0.1",
+    login_host: str | None = None,
+) -> None:
     MonitorHandler.results_root = Path(results_root)
     server = ThreadingHTTPServer((host, port), MonitorHandler)
     runs = model.list_runs(Path(results_root))
     print(f"watching {results_root} ({len(runs)} run(s))")
     print(f"open http://{host}:{port}/")
+    # The tunnel has to end on this very node: the server listens on its
+    # loopback, which no other login node can reach.
     print(
         "from your own machine:\n"
         f"  ssh -N -L {port}:localhost:{port} "
-        "<user>@login2.romeo.hpc.tu-dresden.de"
+        f"{getpass.getuser()}@{login_host or socket.getfqdn()}"
     )
     try:
         server.serve_forever()
@@ -206,13 +215,24 @@ def main(argv: list[str] | None = None) -> int:
         help="Loopback by default, and changing that publishes every prompt "
         "and answer in the run to everyone on the node",
     )
+    parser.add_argument(
+        "--login-host",
+        default=None,
+        help="Host the printed ssh tunnel points at (default: this node's "
+        "full name, e.g. login2.barnard.hpc.tu-dresden.de)",
+    )
     arguments = parser.parse_args(argv)
 
     results = Path(arguments.results or _default_results())
     if not results.is_dir():
         print(f"no results directory at {results}", file=sys.stderr)
         return 1
-    serve(results, arguments.port, arguments.host)
+    serve(
+        results,
+        arguments.port,
+        arguments.host,
+        arguments.login_host,
+    )
     return 0
 
 
