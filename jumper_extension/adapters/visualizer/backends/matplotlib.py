@@ -69,7 +69,24 @@ class MatplotlibPerformanceVisualizer(PerformanceVisualizer):
         if result.series:
             ax.legend()
 
-        ax.set_title(result.title + (" (No Idle)" if not show_idle else ""))
+        scope = self._scope_hint(config, level)
+        ax.set_title(
+            result.title + (" (No Idle)" if not show_idle else ""),
+            pad=16 if scope else None,
+        )
+        if scope:
+            ax.annotate(
+                scope,
+                xy=(0.5, 1.0),
+                xycoords="axes fraction",
+                xytext=(0, 2),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize="x-small",
+                fontstyle="italic",
+                color="dimgray",
+            )
         ax.set_xlabel("Time (seconds)")
         ax.grid(True)
         ylim = result.ylim

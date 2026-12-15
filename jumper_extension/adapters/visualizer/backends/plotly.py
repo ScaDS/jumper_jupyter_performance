@@ -79,6 +79,11 @@ class PlotlyPerformanceVisualizer(PerformanceVisualizer):
                 ylim = (0, 1)
 
         title = result.title + (" (No Idle)" if not show_idle else "")
+        scope = self._scope_hint(config, level)
+        if scope:
+            # plotly 5.x title text supports <br>/<i> pseudo-HTML but no
+            # per-span font sizing, so the hint is styled via italics.
+            title = f"{title}<br><i>{scope}</i>"
         return {"traces": traces, "title": title, "ylim": ylim}
 
     def _get_plotly_cell_boundaries(self, cell_range=None, show_idle=False):

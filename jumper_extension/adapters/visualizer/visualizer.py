@@ -296,8 +296,27 @@ class PerformanceVisualizer:
 
         return compressed_perfdata, cell_boundaries
 
-    def _data_has_network_columns(self) -> bool:
-        """Check whether any level's perf data contains ``net_*`` columns."""
+    # Default scope hints per aggregation level.  A metric's ``scope``
+    # field (str or per-level dict) in plots.yaml overrides these.
+    _LEVEL_SCOPE = {
+        "process": "process-level — this process and its children only",
+        "user": "user-level — sum over all your processes on this node",
+        "slurm": "job-level — sum over this job's processes on this node",
+        "system": "node-wide — all processes on this node, not job-isolated",
+    }
+
+    def _scope_hint(self, config, level: str) -> str:
+        """Return the scope hint for *config* at *level* (may be '')."""
+        scope = getattr(config, "scope", None)
+        if isinstance(scope, dict):
+            scope = scope.get(level)
+        if not scope:
+            scope = self._LEVEL_SCOPE.get(level, "")
+        return f"({scope})" if scope else ""
+
+    def _data_has_columns_with_prefix(self, prefix: str) -> bool:
+        """Check whether any level's perf data contains columns starting
+        with *prefix*."""
         nodes = getattr(getattr(self, "monitor", None), "nodes", None)
         if nodes is None:
             return False
@@ -307,7 +326,7 @@ class PerformanceVisualizer:
             except Exception:
                 continue
             if df is not None and any(
-                str(c).startswith("net_") for c in df.columns
+                str(c).startswith(prefix) for c in df.columns
             ):
                 return True
         return False
@@ -473,8 +492,9 @@ class PerformanceVisualizer:
                     if s not in metric_subsets
                 )
                 metric_subsets = metric_subsets + gpu_extra
-            if "network" in self.subsets and self._data_has_network_columns():
-                metric_subsets = metric_subsets + ("network",)
+            for subset, prefix in (("network", "net_"), ("infiniband", "ib_")):
+                if subset in self.subsets and self._data_has_columns_with_prefix(prefix):
+                    metric_subsets = metric_subsets + (subset,)
 
         """Plot performance metrics with interactive widgets for
         configuration."""

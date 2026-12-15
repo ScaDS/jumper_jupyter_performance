@@ -35,7 +35,9 @@ def _run_collector(interval: float, levels: Optional[List[str]] = None) -> None:
 
         temp_stdout = io.StringIO()
         with contextlib.redirect_stdout(temp_stdout):
-            monitor = PerformanceMonitor(extra_collectors=["network"])
+            monitor = PerformanceMonitor(
+                extra_collectors=["network", "infiniband"]
+            )
 
         root_logger.removeHandler(log_handler)
         root_logger.setLevel(original_level)

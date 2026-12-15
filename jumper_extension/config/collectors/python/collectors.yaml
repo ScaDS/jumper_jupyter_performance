@@ -45,3 +45,10 @@ optional_collectors:
     handler:
       _target_: jumper_extension.monitor.metrics.handlers.CumulativeRateHandler
       columns: [net_bytes_sent, net_bytes_recv, net_packets_sent, net_packets_recv]
+
+  infiniband:
+    _target_: jumper_extension.monitor.metrics.infiniband.sysfs.SysfsInfinibandCollector
+    inject: []
+    handler:
+      _target_: jumper_extension.monitor.metrics.handlers.CumulativeRateHandler
+      columns: [ib_bytes_sent, ib_bytes_recv, ib_packets_sent, ib_packets_recv]

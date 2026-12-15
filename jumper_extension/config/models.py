@@ -6,7 +6,7 @@ selects the correct concrete model automatically during ``model_validate()``.
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, Optional, Union
+from typing import Annotated, Dict, Literal, Optional, Union
 
 from pydantic import BaseModel, Field
 
@@ -25,6 +25,10 @@ class SingleSeriesConfig(BaseModel):
     title: str
     label: str
     ylim: Optional[tuple[float, float]] = None
+    # Measurement scope hint shown under the plot title.  A plain string
+    # applies to every level; a dict maps level names to hints.  When
+    # omitted, a generic per-level default is used.
+    scope: Optional[Union[str, Dict[str, str]]] = None
 
 
 class SummarySeriesConfig(BaseModel):
@@ -33,6 +37,7 @@ class SummarySeriesConfig(BaseModel):
     title: str
     label: str
     ylim: Optional[tuple[float, float]] = None
+    scope: Optional[Union[str, Dict[str, str]]] = None
 
 
 class MultiSeriesConfig(BaseModel):
@@ -41,6 +46,7 @@ class MultiSeriesConfig(BaseModel):
     title: str
     label: str
     ylim: Optional[tuple[float, float]] = None
+    scope: Optional[Union[str, Dict[str, str]]] = None
 
 
 class CompositeSeriesConfig(BaseModel):
@@ -49,6 +55,7 @@ class CompositeSeriesConfig(BaseModel):
     title: str
     label: str
     ylim: Optional[tuple[float, float]] = None
+    scope: Optional[Union[str, Dict[str, str]]] = None
 
 
 MetricConfig = Annotated[

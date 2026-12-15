@@ -298,7 +298,14 @@ def run_phase_on_node(
         "fill_memory": (
             f"from run_demo_multinode import fill_memory_gb; "
             f"import time; "
-            f"fill_memory_gb(32.0); time.sleep(5)"
+            # Keep the reference alive so the 32 GB stay allocated during
+            # the hold window, then free and let usage drop before exit.
+            f"arrays = fill_memory_gb(32.0); "
+            f"print('Holding 32 GB for 15 s...', flush=True); "
+            f"time.sleep(15); "
+            f"del arrays; "
+            f"print('Memory released, waiting 5 s...', flush=True); "
+            f"time.sleep(5)"
         ),
         "io": (
             f"from run_demo_multinode import write_and_read_forced; "

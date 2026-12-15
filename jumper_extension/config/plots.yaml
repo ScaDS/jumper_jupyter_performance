@@ -112,26 +112,31 @@ subsets:
       title: "Network Sent (bytes/s)"
       ylim: null
       label: "Net Sent"
+      scope: "node-wide NIC counters — all users/processes; loopback excluded"
     net_bytes_recv:
       type: single_series
       column: net_bytes_recv
       title: "Network Received (bytes/s)"
       ylim: null
       label: "Net Recv"
+      scope: "node-wide NIC counters — all users/processes; loopback excluded"
     net_packets_sent:
       type: single_series
       column: net_packets_sent
       title: "Network Packets Sent (pkt/s)"
       ylim: null
       label: "Net Packets Sent"
+      scope: "node-wide NIC counters — all users/processes; loopback excluded"
     net_packets_recv:
       type: single_series
       column: net_packets_recv
       title: "Network Packets Received (pkt/s)"
       ylim: null
       label: "Net Packets Recv"
+      scope: "node-wide NIC counters — all users/processes; loopback excluded"
     net_vs_disk_read:
       type: composite_series
+      scope: "mixed — disk = level scope; network = node-wide"
       series:
         - column: io_read
           label: "Disk Read (bytes/s)"
@@ -144,3 +149,33 @@ subsets:
       title: "Disk Read vs Network Receive (bytes/s)"
       ylim: null
       label: "Disk vs Network"
+
+  infiniband:
+    ib_bytes_sent:
+      type: single_series
+      column: ib_bytes_sent
+      title: "InfiniBand Sent (bytes/s, node-wide RDMA)"
+      ylim: null
+      label: "IB Sent"
+      scope: "node-wide HCA port counters — RDMA of all jobs on the node"
+    ib_bytes_recv:
+      type: single_series
+      column: ib_bytes_recv
+      title: "InfiniBand Received (bytes/s, node-wide RDMA)"
+      ylim: null
+      label: "IB Recv"
+      scope: "node-wide HCA port counters — RDMA of all jobs on the node"
+    ib_packets_sent:
+      type: single_series
+      column: ib_packets_sent
+      title: "InfiniBand Packets Sent (pkt/s)"
+      ylim: null
+      label: "IB Packets Sent"
+      scope: "node-wide HCA port counters — RDMA of all jobs on the node"
+    ib_packets_recv:
+      type: single_series
+      column: ib_packets_recv
+      title: "InfiniBand Packets Received (pkt/s)"
+      ylim: null
+      label: "IB Packets Recv"
+      scope: "node-wide HCA port counters — RDMA of all jobs on the node"
