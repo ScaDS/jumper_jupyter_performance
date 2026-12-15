@@ -23,7 +23,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -2610,7 +2610,13 @@ column.  Otherwise a single <code>"local"</code> node is created as before.</p>
 <span class="normal">161</span>
 <span class="normal">162</span>
 <span class="normal">163</span>
-<span class="normal">164</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">OfflinePerformanceMonitor</span><span class="p">:</span>
+<span class="normal">164</span>
+<span class="normal">165</span>
+<span class="normal">166</span>
+<span class="normal">167</span>
+<span class="normal">168</span>
+<span class="normal">169</span>
+<span class="normal">170</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">OfflinePerformanceMonitor</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Offline monitor that satisfies MonitorProtocol.</span>
 
 <span class="sd">    Holds static DataFrames plus metadata from a manifest; does not collect live data.</span>
@@ -2638,6 +2644,12 @@ column.  Otherwise a single <code>"local"</code> node is created as before.</p>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span> <span class="o">=</span> <span class="n">NodeDataStore</span><span class="p">()</span>
 
+        <span class="n">levels</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">manifest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"levels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span>
+        <span class="k">for</span> <span class="n">level</span> <span class="ow">in</span> <span class="p">(</span><span class="n">perf_dfs</span> <span class="ow">or</span> <span class="p">{}):</span>
+            <span class="k">if</span> <span class="n">level</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">levels</span><span class="p">:</span>
+                <span class="n">levels</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">level</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">levels</span> <span class="o">=</span> <span class="n">levels</span> <span class="ow">or</span> <span class="kc">None</span>
+
         <span class="n">nodes_info</span> <span class="o">=</span> <span class="n">monitor_info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nodes"</span><span class="p">,</span> <span class="p">[])</span>
         <span class="k">if</span> <span class="n">nodes_info</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">ni</span> <span class="ow">in</span> <span class="n">nodes_info</span><span class="p">:</span>
@@ -2651,7 +2663,7 @@ column.  Otherwise a single <code>"local"</code> node is created as before.</p>
                     <span class="n">memory_limits</span><span class="o">=</span><span class="n">ni</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"memory_limits"</span><span class="p">,</span> <span class="p">{})</span> <span class="ow">or</span> <span class="p">{},</span>
                     <span class="n">cpu_handles</span><span class="o">=</span><span class="n">ni</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cpu_handles"</span><span class="p">,</span> <span class="p">[])</span> <span class="ow">or</span> <span class="p">[],</span>
                 <span class="p">)</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="o">.</span><span class="n">register_node</span><span class="p">(</span><span class="n">node_info</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="o">.</span><span class="n">register_node</span><span class="p">(</span><span class="n">node_info</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">levels</span><span class="p">)</span>
 
             <span class="k">for</span> <span class="n">level</span><span class="p">,</span> <span class="n">df</span> <span class="ow">in</span> <span class="p">(</span><span class="n">perf_dfs</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="k">if</span> <span class="n">df</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">df</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
@@ -2680,7 +2692,7 @@ column.  Otherwise a single <code>"local"</code> node is created as before.</p>
                 <span class="n">memory_limits</span><span class="o">=</span><span class="n">monitor_info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"memory_limits"</span><span class="p">,</span> <span class="p">{})</span> <span class="ow">or</span> <span class="p">{},</span>
                 <span class="n">cpu_handles</span><span class="o">=</span><span class="n">monitor_info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cpu_handles"</span><span class="p">,</span> <span class="p">[])</span> <span class="ow">or</span> <span class="p">[],</span>
             <span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="o">.</span><span class="n">register_node</span><span class="p">(</span><span class="n">node_info</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="o">.</span><span class="n">register_node</span><span class="p">(</span><span class="n">node_info</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">levels</span><span class="p">)</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">nodes</span><span class="o">.</span><span class="n">load_frames</span><span class="p">(</span><span class="s2">"local"</span><span class="p">,</span> <span class="n">perf_dfs</span> <span class="ow">or</span> <span class="p">{})</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">is_imported</span> <span class="o">=</span> <span class="kc">True</span>
