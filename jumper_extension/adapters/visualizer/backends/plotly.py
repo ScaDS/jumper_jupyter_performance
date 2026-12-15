@@ -781,7 +781,7 @@ class InteractivePlotlyWrapper:
             node_names         = self._node_names
 
         is_multinode = len(node_names) > 1
-        levels  = list(self.monitor.nodes.levels)
+        levels  = list(self.perfdata_by_level.keys())
         init_lo = initial_cell_range[0] if initial_cell_range else min_cell_index
         init_hi = (
             initial_cell_range[1] if len(initial_cell_range) > 1 else max_cell_index
