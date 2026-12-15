@@ -331,7 +331,7 @@ class InteractivePlotWrapper:
             description="Metric:",
         )
         level_dropdown = widgets.Dropdown(
-            options=get_available_levels(),
+            options=list(self.perfdata_by_level.keys()) or get_available_levels(),
             value="process",
             description="Level:",
         )

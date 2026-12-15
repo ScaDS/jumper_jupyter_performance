@@ -32,10 +32,15 @@ class PipelineBuilder:
         deferred_keys: list[str],
     ) -> list[tuple[dict, dict, list[str]]]:
         cfg = load_collectors_config()
+        collector_cfgs = dict(cfg["collectors"])
+        for name in getattr(self._monitor, "extra_collectors", []) or []:
+            opt = cfg.get("optional_collectors", {}).get(name)
+            if opt is not None:
+                collector_cfgs[name] = opt
         self._monitor._pipeline = []
         deferred = []
         num_gpus, gpu_memory, gpu_name = 0, 0.0, ""
-        for collector_cfg in cfg["collectors"].values():
+        for collector_cfg in collector_cfgs.values():
             collector_cfg = dict(collector_cfg)
             handler_cfg = collector_cfg.pop("handler")
             inject_keys = collector_cfg.pop("inject", [])

@@ -23,7 +23,7 @@ logger = logging.getLogger("extension")
 
 
 class PerformanceMonitor:
-    def __init__(self):
+    def __init__(self, extra_collectors: list[str] | None = None):
         self.interval: float = 1.0
         self.running: bool = False
         self.start_time: float | None = None
@@ -61,6 +61,7 @@ class PerformanceMonitor:
         # Each tick: all backends snapshot() the process state into a shared
         # context, then collect() + handler.transform() produce flat metric rows.
         self._pipeline: list[tuple[Any, Any]] | None = None
+        self.extra_collectors = list(extra_collectors or [])
         PipelineBuilder(self).build(deferred_keys=["node_info"])
 
         self.nodes = NodeDataStore()

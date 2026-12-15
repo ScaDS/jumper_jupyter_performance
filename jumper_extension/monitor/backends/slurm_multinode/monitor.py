@@ -70,6 +70,15 @@ class _NodeConnection:
             stderr=subprocess.PIPE,
             text=True,
         )
+
+        # The collector logs progress to stderr; drain it so the pipe
+        # buffer can never fill up and stall the remote collector.
+        self._stderr_thread = threading.Thread(
+            target=self._drain_stderr,
+            daemon=True,
+            name=f"jumper-stderr-{self.hostname}",
+        )
+        self._stderr_thread.start()
         
         # Check if the process started successfully
         try:
@@ -97,6 +106,18 @@ class _NodeConnection:
                 self.process.kill()
                 self.process.wait(timeout=2)
             logger.info(f"[JUmPER]: Collector on {self.hostname} stopped.")
+
+    def _drain_stderr(self) -> None:
+        """Forward collector stderr lines to the head-node logger."""
+        if not (self.process and self.process.stderr):
+            return
+        try:
+            for line in self.process.stderr:
+                line = line.strip()
+                if line:
+                    logger.debug(f"[JUmPER]: {self.hostname} stderr: {line}")
+        except (ValueError, OSError):
+            pass
 
     def read_line(self) -> Optional[str]:
         """Read one line from the collector's stdout (blocking)."""

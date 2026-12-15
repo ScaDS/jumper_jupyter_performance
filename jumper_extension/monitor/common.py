@@ -108,6 +108,12 @@ class OfflinePerformanceMonitor:
 
         self.nodes = NodeDataStore()
 
+        levels = list(manifest.get("levels") or [])
+        for level in (perf_dfs or {}):
+            if level not in levels:
+                levels.append(level)
+        self.levels = levels or None
+
         nodes_info = monitor_info.get("nodes", [])
         if nodes_info:
             for ni in nodes_info:
@@ -121,7 +127,7 @@ class OfflinePerformanceMonitor:
                     memory_limits=ni.get("memory_limits", {}) or {},
                     cpu_handles=ni.get("cpu_handles", []) or [],
                 )
-                self.nodes.register_node(node_info)
+                self.nodes.register_node(node_info, levels=self.levels)
 
             for level, df in (perf_dfs or {}).items():
                 if df is None or df.empty:
@@ -150,7 +156,7 @@ class OfflinePerformanceMonitor:
                 memory_limits=monitor_info.get("memory_limits", {}) or {},
                 cpu_handles=monitor_info.get("cpu_handles", []) or [],
             )
-            self.nodes.register_node(node_info)
+            self.nodes.register_node(node_info, levels=self.levels)
             self.nodes.load_frames("local", perf_dfs or {})
 
         self.is_imported = True

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Optional, Tuple, List, Any
 
 from jumper_extension.adapters.cell_history import CellHistory
-from jumper_extension.utilities import get_available_levels
+from jumper_extension.utilities import ALL_LEVELS
 
 
 @dataclass
@@ -66,7 +66,7 @@ def build_perfreport_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--level",
         default="process",
-        choices=get_available_levels(),
+        choices=ALL_LEVELS,
         help="Performance level",
     )
     parser.add_argument(
@@ -90,7 +90,7 @@ def build_perfmonitor_plot_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--level",
-        choices=get_available_levels(),
+        choices=ALL_LEVELS,
         help="Performance level for direct plotting",
     )
     parser.add_argument(
@@ -138,7 +138,7 @@ def build_export_perfdata_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--level",
         default="process",
-        choices=get_available_levels(),
+        choices=ALL_LEVELS,
         help="Performance level",
     )
     return parser

@@ -21,10 +21,11 @@ echo "Job ID:     $SLURM_JOB_ID"
 echo "Nodes:      $SLURM_JOB_NODELIST"
 echo "CPUs/task:  $SLURM_CPUS_PER_TASK"
 echo "Start time: $(date)"
+echo "Args:       $*"
 echo "=============================================="
 
 cd "$PROJECT_ROOT/jumper_jupyter_performance/demos/noJUmP"
-python run_demo_multinode.py
+python run_demo_multinode.py "$@"
 
 echo ""
 echo "Demo finished at $(date)"

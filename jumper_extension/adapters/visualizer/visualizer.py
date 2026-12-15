@@ -353,7 +353,7 @@ class PerformanceVisualizer:
             filtered_cells = cells_all
 
         perfdata_by_level = {}
-        for available_level in get_available_levels():
+        for available_level in self.monitor.nodes.levels:
             perfdata_by_level[available_level] = filter_perfdata(
                 filtered_cells,
                 self.monitor.nodes.view(level=available_level),

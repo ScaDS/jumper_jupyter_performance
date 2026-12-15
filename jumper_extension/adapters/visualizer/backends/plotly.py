@@ -355,7 +355,7 @@ class PlotlyPerformanceVisualizer(PerformanceVisualizer):
 
     def _prepare_processed_data_for_node(self, node_name, cell_range, show_idle):
         """Like _prepare_processed_data_for_interactive but restricted to one node."""
-        from jumper_extension.utilities import filter_perfdata, get_available_levels
+        from jumper_extension.utilities import filter_perfdata
         start_idx, end_idx = cell_range
         cells_all = self.cell_history.view()
         try:
@@ -368,7 +368,7 @@ class PlotlyPerformanceVisualizer(PerformanceVisualizer):
             filtered_cells = cells_all
 
         perfdata_by_level = {}
-        for available_level in get_available_levels():
+        for available_level in self.monitor.nodes.levels:
             node_df = self.monitor.nodes.view(
                 level=available_level, node=node_name
             )
@@ -781,7 +781,7 @@ class InteractivePlotlyWrapper:
             node_names         = self._node_names
 
         is_multinode = len(node_names) > 1
-        levels  = get_available_levels()
+        levels  = list(self.monitor.nodes.levels)
         init_lo = initial_cell_range[0] if initial_cell_range else min_cell_index
         init_hi = (
             initial_cell_range[1] if len(initial_cell_range) > 1 else max_cell_index

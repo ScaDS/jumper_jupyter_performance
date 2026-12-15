@@ -35,7 +35,7 @@ def _run_collector(interval: float, levels: Optional[List[str]] = None) -> None:
 
         temp_stdout = io.StringIO()
         with contextlib.redirect_stdout(temp_stdout):
-            monitor = PerformanceMonitor()
+            monitor = PerformanceMonitor(extra_collectors=["network"])
 
         root_logger.removeHandler(log_handler)
         root_logger.setLevel(original_level)
@@ -69,6 +69,8 @@ def _run_collector(interval: float, levels: Optional[List[str]] = None) -> None:
             "num_gpus": hardware.num_gpus,
             "gpu_memory": hardware.gpu_memory,
             "gpu_name": hardware.gpu_name,
+            "memory_limits": hardware.memory_limits,
+            "cpu_handles": list(monitor.cpu_handles),
             "levels": levels,
             "pid": os.getpid(),
             "columns_by_level": columns_by_level,

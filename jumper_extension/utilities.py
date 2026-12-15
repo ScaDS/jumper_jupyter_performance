@@ -55,6 +55,9 @@ def filter_perfdata(cell_history_data, perfdata, compress_idle=True):
         ]
 
 
+ALL_LEVELS = ["user", "process", "system", "slurm"]
+
+
 def is_slurm_available():
     """Check if SLURM is available by checking for SLURM_JOB_ID environment
     variable"""

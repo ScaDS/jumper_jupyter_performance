@@ -410,7 +410,10 @@ class PerfmonitorService:
             effective_level = self.settings.perfreports.level
 
         if effective_level is not None:
-            available_levels = get_available_levels()
+            try:
+                available_levels = list(self.monitor.nodes.levels)
+            except Exception:
+                available_levels = get_available_levels()
             if effective_level not in available_levels:
                 logger.warning(
                     EXTENSION_ERROR_MESSAGES[

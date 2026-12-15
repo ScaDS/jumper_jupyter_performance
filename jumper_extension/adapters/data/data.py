@@ -17,8 +17,8 @@ logger = logging.getLogger("extension")
 
 
 class PerformanceData:
-    def __init__(self):
-        self.levels = get_available_levels()
+    def __init__(self, levels: Optional[list] = None):
+        self.levels = list(levels) if levels else get_available_levels()
         # Base columns used only for offline load() validation
         self._base_columns = [
             "time",
@@ -83,6 +83,11 @@ class PerformanceData:
             if cell_history is not None
             else df
         )
+
+    def add_level(self, level: str) -> None:
+        if level not in self.levels:
+            self.levels.append(level)
+            self._rows.setdefault(level, [])
 
     def add_sample(self, level: str, row: dict) -> None:
         self._validate_level(level)

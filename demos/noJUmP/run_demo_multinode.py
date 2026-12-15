@@ -17,15 +17,18 @@ Usage (via SLURM):
     sbatch run_demo_multinode.sbatch
 
 Usage (direct, inside a SLURM allocation):
-    python run_demo_multinode.py
+    python run_demo_multinode.py [--no-cuda] [--io-dir DIR]
 """
 
 from __future__ import annotations
 
+import argparse
 import logging
 import os
+import socket
 import subprocess
 import sys
+import tempfile
 import time
 from random import random
 
@@ -86,15 +89,47 @@ def fill_memory_2_5gb() -> list:
         return []
 
 
-def write_and_read_1gb_forced() -> None:
+def _fs_type(path: str) -> str:
+    """Return the filesystem type of the mount containing *path*."""
+    path = os.path.realpath(path)
+    best_mnt, best_type = "", "unknown"
+    try:
+        with open("/proc/self/mounts") as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) < 3:
+                    continue
+                mnt, fstype = parts[1], parts[2]
+                if (path == mnt or path.startswith(mnt.rstrip("/") + "/")) and len(mnt) > len(best_mnt):
+                    best_mnt, best_type = mnt, fstype
+    except OSError:
+        pass
+    return best_type
+
+
+def write_and_read_1gb_forced(io_dir: str | None = None) -> None:
     """Write 1 GB to disk, wait, then read it back."""
-    filename = "large_data_forced.bin"
+    io_dir = io_dir or tempfile.gettempdir()
+    filename = os.path.join(
+        io_dir, f"large_data_forced_{socket.gethostname()}_{os.getpid()}.bin"
+    )
     data_size = 1024 * 1024 * 1024
     chunk_size = 1024 * 1024
     target_rate_mb_per_sec = 100
     target_time_per_chunk = 1.0 / target_rate_mb_per_sec
+    report_every = 64
 
-    print("Starting 1GB write operation...")
+    fstype = _fs_type(io_dir)
+    print(f"I/O target: {filename} (filesystem: {fstype})", flush=True)
+    if fstype in ("tmpfs", "ramfs", "nfs", "nfs4", "lustre", "gpfs", "beegfs", "fuse"):
+        print(
+            f"WARNING: '{fstype}' is not a local block device; "
+            f"io_read/io_write byte counters will likely stay 0. "
+            f"Use --io-dir to point to node-local disk.",
+            flush=True,
+        )
+
+    print("Starting 1GB write operation...", flush=True)
     start_time = time.time()
     written_bytes = 0
     chunk_count = 0
@@ -109,28 +144,32 @@ def write_and_read_1gb_forced() -> None:
             f.flush()
             os.fsync(f.fileno())
             elapsed_time = time.time() - start_time
-            if elapsed_time > 0:
+            if elapsed_time > 0 and chunk_count % report_every == 0:
                 current_speed = written_bytes / (1024 * 1024) / elapsed_time
                 print(
                     f"Writing: {written_bytes / (1024**3):.2f} GB "
                     f"({chunk_count} chunks), Speed: {current_speed:.2f} MB/s",
-                    end="\r",
+                    flush=True,
                 )
             time.sleep(target_time_per_chunk)
 
-    print(f"\nWritten {os.path.getsize(filename) / (1024**3):.2f} GB to disk")
-    print("Forcing OS to flush all buffers...")
+    print(f"Written {os.path.getsize(filename) / (1024**3):.2f} GB to disk", flush=True)
+    print("Forcing OS to flush all buffers...", flush=True)
     os.sync()
-    print("Waiting 10 seconds...")
+    print("Waiting 10 seconds...", flush=True)
     time.sleep(10)
 
-    print("Reading 1GB data back (forced cache bypass)...")
+    print("Reading 1GB data back (forced cache bypass)...", flush=True)
     start_time = time.time()
     read_bytes = 0
     read_chunk_count = 0
 
     try:
         with open(filename, "rb") as f:
+            try:
+                os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+            except Exception:
+                pass
             while read_bytes < data_size:
                 chunk = f.read(chunk_size)
                 if not chunk:
@@ -142,16 +181,16 @@ def write_and_read_1gb_forced() -> None:
                 except Exception:
                     pass
                 elapsed_time = time.time() - start_time
-                if elapsed_time > 0:
+                if elapsed_time > 0 and read_chunk_count % report_every == 0:
                     current_speed = read_bytes / (1024 * 1024) / elapsed_time
                     print(
                         f"Reading: {read_bytes / (1024**3):.2f} GB "
                         f"({read_chunk_count} chunks), Speed: {current_speed:.2f} MB/s",
-                        end="\r",
+                        flush=True,
                     )
                 time.sleep(target_time_per_chunk)
     except Exception as e:
-        print(f"\nError during read: {e}")
+        print(f"Error during read: {e}", flush=True)
         with open(filename, "rb") as f:
             while read_bytes < data_size:
                 chunk = f.read(chunk_size)
@@ -161,10 +200,10 @@ def write_and_read_1gb_forced() -> None:
                 read_chunk_count += 1
                 time.sleep(target_time_per_chunk)
 
-    print(f"\nRead {read_bytes / (1024**3):.2f} GB from disk")
+    print(f"Read {read_bytes / (1024**3):.2f} GB from disk", flush=True)
     os.sync()
     os.remove(filename)
-    print("1GB forced write/read operation completed")
+    print("1GB forced write/read operation completed", flush=True)
 
 
 def cuda_memory_operations() -> None:
@@ -244,7 +283,9 @@ def _srun_on_node(hostname: str, script_dir: str, python_code: str) -> None:
         logger.warning(f"srun on {hostname} exited with code {result.returncode}")
 
 
-def run_phase_on_node(hostname: str, script_dir: str, phase: str) -> None:
+def run_phase_on_node(
+    hostname: str, script_dir: str, phase: str, io_dir: str | None = None
+) -> None:
     """Execute a single workload phase on a specific node."""
     phases = {
         "compute_pi": (
@@ -259,7 +300,7 @@ def run_phase_on_node(hostname: str, script_dir: str, phase: str) -> None:
         ),
         "io": (
             f"from run_demo_multinode import write_and_read_1gb_forced; "
-            f"write_and_read_1gb_forced()"
+            f"write_and_read_1gb_forced({io_dir!r})"
         ),
         "cuda_mem": (
             f"from run_demo_multinode import cuda_memory_operations; "
@@ -279,8 +320,29 @@ def run_phase_on_node(hostname: str, script_dir: str, phase: str) -> None:
 # Main
 # ---------------------------------------------------------------------------
 
-def main() -> int:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="noJUmP multi-node demo")
+    parser.add_argument(
+        "--no-cuda",
+        action="store_true",
+        help="Skip CUDA workload phases (CPU-only machines).",
+    )
+    parser.add_argument(
+        "--io-dir",
+        default=None,
+        help=(
+            "Node-local directory for the I/O phase "
+            "(default: $TMPDIR or /tmp on each node)."
+        ),
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
     logger.info("=== noJUmP multi-node demo ===")
+    if args.no_cuda:
+        logger.info("CUDA phases disabled (--no-cuda)")
 
     if not is_slurm_available():
         logger.error("This demo requires a SLURM allocation. Run via sbatch.")
@@ -313,13 +375,15 @@ def main() -> int:
         ("cuda_mem",      "CUDA memory operations"),
         ("cuda_compute",  "CUDA heavy computation"),
     ]
+    if args.no_cuda:
+        phase_labels = [p for p in phase_labels if not p[0].startswith("cuda")]
 
     cell_idx = 0
     for node_idx, hostname in enumerate(nodes):
         for phase, label in phase_labels:
             with service.monitored(f"Node {node_idx} ({hostname}): {label}"):
                 logger.info(f"Cell {cell_idx}: {label} on {hostname}")
-                run_phase_on_node(hostname, base_dir, phase)
+                run_phase_on_node(hostname, base_dir, phase, args.io_dir)
                 cell_idx += 1
 
     # --- Export ---
@@ -328,6 +392,7 @@ def main() -> int:
     cells = service.cell_history.view()
     cell_range = (int(cells["cell_index"].min()), int(cells["cell_index"].max()))
     service.plot_performance(
+        metrics=["cpu", "mem", "io", "network"],
         level=export_level,
         save_jpeg=jpeg_path,
         cell_range=cell_range,

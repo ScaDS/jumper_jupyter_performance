@@ -43,9 +43,11 @@ class NodeDataStore:
     # Registration                                                        #
     # ------------------------------------------------------------------ #
 
-    def register_node(self, info: NodeInfo) -> None:
+    def register_node(
+        self, info: NodeInfo, levels: Optional[List[str]] = None
+    ) -> None:
         self._info[info.node] = info
-        self._nodes[info.node] = PerformanceData()
+        self._nodes[info.node] = PerformanceData(levels=levels)
 
     @property
     def hardware(self) -> Dict[str, NodeInfo]:
@@ -90,6 +92,7 @@ class NodeDataStore:
         if perf_data is None:
             return
         for level, df in frames.items():
+            perf_data.add_level(level)
             perf_data._rows[level] = df.to_dict("records")
 
     # ------------------------------------------------------------------ #
