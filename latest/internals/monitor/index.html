@@ -3238,7 +3238,16 @@ except 'running', which always returns False.</p>
 <span class="normal">37</span>
 <span class="normal">38</span>
 <span class="normal">39</span>
-<span class="normal">40</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">PsutilIoCollector</span><span class="p">(</span><span class="n">IoCollectorBackend</span><span class="p">):</span>
+<span class="normal">40</span>
+<span class="normal">41</span>
+<span class="normal">42</span>
+<span class="normal">43</span>
+<span class="normal">44</span>
+<span class="normal">45</span>
+<span class="normal">46</span>
+<span class="normal">47</span>
+<span class="normal">48</span>
+<span class="normal">49</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">PsutilIoCollector</span><span class="p">(</span><span class="n">IoCollectorBackend</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""I/O backend implemented via psutil."""</span>
 
     <span class="n">name</span> <span class="o">=</span> <span class="s2">"io-psutil"</span>
@@ -3249,18 +3258,27 @@ except 'running', which always returns False.</p>
             <span class="n">totals</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">+=</span> <span class="n">io_data</span><span class="o">.</span><span class="n">write_count</span>
             <span class="n">totals</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">+=</span> <span class="n">io_data</span><span class="o">.</span><span class="n">read_bytes</span>
             <span class="n">totals</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="o">+=</span> <span class="n">io_data</span><span class="o">.</span><span class="n">write_bytes</span>
+            <span class="c1"># read_chars/write_chars count bytes passing through the VFS</span>
+            <span class="c1"># layer, including tmpfs/ramfs and network filesystems</span>
+            <span class="c1"># (NFS/Lustre/...) whose traffic never reaches a block device</span>
+            <span class="c1"># and therefore never increments read_bytes/write_bytes.</span>
+            <span class="n">totals</span><span class="p">[</span><span class="mi">4</span><span class="p">]</span> <span class="o">+=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">io_data</span><span class="p">,</span> <span class="s2">"read_chars"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="n">totals</span><span class="p">[</span><span class="mi">5</span><span class="p">]</span> <span class="o">+=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">io_data</span><span class="p">,</span> <span class="s2">"write_chars"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">collect</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">level</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">context</span><span class="p">:</span> <span class="n">CollectionContext</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
-        <span class="n">totals</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+        <span class="n">totals</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">level</span> <span class="o">==</span> <span class="s2">"process"</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">pid</span> <span class="ow">in</span> <span class="n">context</span><span class="p">[</span><span class="s2">"process_pids"</span><span class="p">]:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_add_io</span><span class="p">(</span><span class="n">totals</span><span class="p">,</span> <span class="n">context</span><span class="p">[</span><span class="s2">"io"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">pid</span><span class="p">))</span>
         <span class="k">elif</span> <span class="n">level</span> <span class="o">==</span> <span class="s2">"system"</span><span class="p">:</span>
-            <span class="c1"># Use disk_io_counters for a single-syscall system total</span>
+            <span class="c1"># Use disk_io_counters for a single-syscall system total.</span>
+            <span class="c1"># Block devices have no VFS-level equivalent, so mirror the</span>
+            <span class="c1"># storage byte counters into the chars slots.</span>
             <span class="n">dio</span> <span class="o">=</span> <span class="n">psutil</span><span class="o">.</span><span class="n">disk_io_counters</span><span class="p">()</span>
             <span class="k">if</span> <span class="n">dio</span><span class="p">:</span>
                 <span class="n">totals</span> <span class="o">=</span> <span class="p">[</span>
                     <span class="n">dio</span><span class="o">.</span><span class="n">read_count</span><span class="p">,</span> <span class="n">dio</span><span class="o">.</span><span class="n">write_count</span><span class="p">,</span>
+                    <span class="n">dio</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">,</span> <span class="n">dio</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">,</span>
                     <span class="n">dio</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">,</span> <span class="n">dio</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">,</span>
                 <span class="p">]</span>
         <span class="k">elif</span> <span class="n">level</span> <span class="o">==</span> <span class="s2">"user"</span><span class="p">:</span>
