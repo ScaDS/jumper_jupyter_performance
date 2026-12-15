@@ -195,8 +195,12 @@ class PerfmonitorService:
             f"CPU affinity: {hardware.cpu_handles}"
         )
         print(cpu_info)
+        limits = hardware.memory_limits or {}
+        mem_lines = ", ".join(
+            f"{lvl}: {gb} GB" for lvl, gb in limits.items()
+        ) or "n/a"
         mem_gpu_info = (
-            f"  Memory: {hardware.memory_limits.get('system', 0.0)} GB\n  "
+            f"  Memory limits: {mem_lines}\n  "
             f"GPUs: {hardware.num_gpus}"
         )
         print(mem_gpu_info)

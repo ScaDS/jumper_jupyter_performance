@@ -92,6 +92,18 @@ subsets:
       title: "I/O Write Operations (ops/s)"
       ylim: null
       label: "IO Write Ops"
+    io_read_chars:
+      type: single_series
+      column: io_read_chars
+      title: "I/O Read – VFS layer (bytes/s, incl. tmpfs/NFS/Lustre)"
+      ylim: null
+      label: "IO Read Chars"
+    io_write_chars:
+      type: single_series
+      column: io_write_chars
+      title: "I/O Write – VFS layer (bytes/s, incl. tmpfs/NFS/Lustre)"
+      ylim: null
+      label: "IO Write Chars"
 
   network:
     net_bytes_sent:

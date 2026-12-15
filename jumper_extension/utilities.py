@@ -79,11 +79,64 @@ def detect_cgroup_version():
     )
 
 
+def _own_cgroup_memory_limit():
+    """Return the nearest finite memory limit (GB) of this process's cgroup.
+
+    Walks the cgroup ancestry reported by ``/proc/self/cgroup`` upwards and
+    returns the first finite ``memory.max`` (v2) or ``memory.limit_in_bytes``
+    (v1) value found.  Unlike hard-coded SLURM paths this works for any
+    cgroup layout, including custom ``TaskProlog``/``ConstrainRAMSpace``
+    configurations.
+    """
+    cgroup_v = detect_cgroup_version()
+    try:
+        with open("/proc/self/cgroup") as f:
+            entries = [line.split(":", 2) for line in f]
+    except OSError:
+        return None
+
+    total_bytes = psutil.virtual_memory().total
+    for entry in entries:
+        if len(entry) < 3:
+            continue
+        controllers, rel = entry[1], entry[2].strip()
+        if cgroup_v == "v2":
+            if controllers != "":  # unified hierarchy has empty controllers
+                continue
+            root, fname = "/sys/fs/cgroup", "memory.max"
+        else:
+            if "memory" not in controllers.split(","):
+                continue
+            root, fname = "/sys/fs/cgroup/memory", "memory.limit_in_bytes"
+
+        path = os.path.join(root, rel.lstrip("/"))
+        while path.startswith(root):
+            try:
+                with open(os.path.join(path, fname)) as f:
+                    val = f.read().strip()
+                if val and val != "max":
+                    limit = int(val)
+                    # ignore absurdly large "unlimited" markers (v1 uses
+                    # values near 2**63)
+                    if limit < total_bytes * 4:
+                        return round(limit / (1024**3), 2)
+            except (OSError, ValueError):
+                pass
+            parent = os.path.dirname(path)
+            if parent == path:
+                break
+            path = parent
+    return None
+
+
 def detect_memory_limit(level, uid, slurm_job):
     """Detect memory limit for a given level"""
     system_mem = round(psutil.virtual_memory().total / (1024**3), 2)
 
     if level == "slurm":
+        own = _own_cgroup_memory_limit()
+        if own is not None:
+            return own
         paths = (
             [
                 f"/sys/fs/cgroup/memory/slurm/uid_{uid}/job_{slurm_job}/"
@@ -122,6 +175,12 @@ def detect_memory_limit(level, uid, slurm_job):
                 return round(rlimit / (1024**3), 2)
         except Exception:
             pass
+
+        # Cgroup limit of the current process (covers SLURM job cgroup
+        # regardless of the exact layout)
+        own = _own_cgroup_memory_limit()
+        if own is not None:
+            return own
 
         # If no rlimit, fall back to SLURM memory limit when running under SLURM
         if slurm_job:

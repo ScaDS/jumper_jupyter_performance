@@ -296,6 +296,22 @@ class PerformanceVisualizer:
 
         return compressed_perfdata, cell_boundaries
 
+    def _data_has_network_columns(self) -> bool:
+        """Check whether any level's perf data contains ``net_*`` columns."""
+        nodes = getattr(getattr(self, "monitor", None), "nodes", None)
+        if nodes is None:
+            return False
+        for lvl in getattr(nodes, "levels", []) or []:
+            try:
+                df = nodes.view(lvl)
+            except Exception:
+                continue
+            if df is not None and any(
+                str(c).startswith("net_") for c in df.columns
+            ):
+                return True
+        return False
+
     def _collect_metric_options(self, metric_subsets):
         metrics = []
         labeled_options = []
@@ -457,6 +473,8 @@ class PerformanceVisualizer:
                     if s not in metric_subsets
                 )
                 metric_subsets = metric_subsets + gpu_extra
+            if "network" in self.subsets and self._data_has_network_columns():
+                metric_subsets = metric_subsets + ("network",)
 
         """Plot performance metrics with interactive widgets for
         configuration."""

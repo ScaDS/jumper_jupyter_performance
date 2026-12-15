@@ -4,10 +4,10 @@
 #SBATCH --error=nojump_multinode_%j.err
 #SBATCH --nodes=2
 #SBATCH --ntasks-per-node=1
-#SBATCH --cpus-per-task=3
+#SBATCH --exclusive          # whole node per task -> workload can use all CPUs-1
 #SBATCH --time=00:30:00
-#SBATCH --mem=8G
-#SBATCH --gres=gpu:1
+#SBATCH --mem=48G            # must exceed the 32 GB memory-fill phase
+#SBATCH --gres=gpu:1         # remove this line on CPU-only partitions
 
 module load release/2026 GCCcore/14.2.0 GCC/14.2.0 OpenMPI/5.0.7 PyTorch/2.9.1-CUDA-12.8.0
 

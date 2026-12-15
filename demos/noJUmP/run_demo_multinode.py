@@ -67,14 +67,14 @@ def compute_pi(iterations: int, process_count: int) -> None:
     print(f"Pi approximation: {pi}")
 
 
-def fill_memory_2_5gb() -> list:
-    """Fill 2.5 GB of main memory."""
+def fill_memory_gb(gb: float) -> list:
+    """Fill *gb* GiB of main memory."""
     import gc
     import numpy as np
-    print("Filling 2.5GB of main memory...")
-    gb_size = 2.5 * 1024 * 1024 * 1024
+    print(f"Filling {gb:.1f} GB of main memory...")
+    gb_size = gb * 1024 * 1024 * 1024
     num_elements = int(gb_size / 8)
-    print(f"Allocating {num_elements} float64 elements (~2.50 GB)")
+    print(f"Allocating {num_elements} float64 elements (~{gb:.2f} GB)")
     arrays = []
     try:
         for i in range(10):
@@ -82,7 +82,7 @@ def fill_memory_2_5gb() -> list:
             arrays.append(arr)
             print(f"Created array {i + 1}")
         gc.collect()
-        print("2.5GB memory allocation completed")
+        print(f"{gb:.1f}GB memory allocation completed")
         return arrays
     except MemoryError:
         print("Memory allocation failed!")
@@ -107,13 +107,13 @@ def _fs_type(path: str) -> str:
     return best_type
 
 
-def write_and_read_1gb_forced(io_dir: str | None = None) -> None:
-    """Write 1 GB to disk, wait, then read it back."""
+def write_and_read_forced(io_dir: str | None = None, gb: float = 1.0) -> None:
+    """Write *gb* GiB to disk, wait, then read it back."""
     io_dir = io_dir or tempfile.gettempdir()
     filename = os.path.join(
         io_dir, f"large_data_forced_{socket.gethostname()}_{os.getpid()}.bin"
     )
-    data_size = 1024 * 1024 * 1024
+    data_size = int(gb * 1024 * 1024 * 1024)
     chunk_size = 1024 * 1024
     target_rate_mb_per_sec = 100
     target_time_per_chunk = 1.0 / target_rate_mb_per_sec
@@ -124,12 +124,13 @@ def write_and_read_1gb_forced(io_dir: str | None = None) -> None:
     if fstype in ("tmpfs", "ramfs", "nfs", "nfs4", "lustre", "gpfs", "beegfs", "fuse"):
         print(
             f"WARNING: '{fstype}' is not a local block device; "
-            f"io_read/io_write byte counters will likely stay 0. "
-            f"Use --io-dir to point to node-local disk.",
+            f"io_read/io_write byte counters will stay 0 for it "
+            f"(io_read_chars/io_write_chars still record the traffic). "
+            f"Use --io-dir to point to node-local disk if needed.",
             flush=True,
         )
 
-    print("Starting 1GB write operation...", flush=True)
+    print(f"Starting {gb:.1f} GB write operation...", flush=True)
     start_time = time.time()
     written_bytes = 0
     chunk_count = 0
@@ -159,7 +160,7 @@ def write_and_read_1gb_forced(io_dir: str | None = None) -> None:
     print("Waiting 10 seconds...", flush=True)
     time.sleep(10)
 
-    print("Reading 1GB data back (forced cache bypass)...", flush=True)
+    print(f"Reading {gb:.1f} GB data back (forced cache bypass)...", flush=True)
     start_time = time.time()
     read_bytes = 0
     read_chunk_count = 0
@@ -203,7 +204,7 @@ def write_and_read_1gb_forced(io_dir: str | None = None) -> None:
     print(f"Read {read_bytes / (1024**3):.2f} GB from disk", flush=True)
     os.sync()
     os.remove(filename)
-    print("1GB forced write/read operation completed", flush=True)
+    print(f"{gb:.1f} GB forced write/read operation completed", flush=True)
 
 
 def cuda_memory_operations() -> None:
@@ -290,17 +291,18 @@ def run_phase_on_node(
     phases = {
         "compute_pi": (
             f"from run_demo_multinode import compute_pi; "
-            f"import multiprocessing; "
-            f"compute_pi(10**8, multiprocessing.cpu_count())"
+            f"import os; "
+            # Use all cores granted to this SLURM step minus one
+            f"compute_pi(10**9, max(1, len(os.sched_getaffinity(0)) - 1))"
         ),
         "fill_memory": (
-            f"from run_demo_multinode import fill_memory_2_5gb; "
+            f"from run_demo_multinode import fill_memory_gb; "
             f"import time; "
-            f"fill_memory_2_5gb(); time.sleep(5)"
+            f"fill_memory_gb(32.0); time.sleep(5)"
         ),
         "io": (
-            f"from run_demo_multinode import write_and_read_1gb_forced; "
-            f"write_and_read_1gb_forced({io_dir!r})"
+            f"from run_demo_multinode import write_and_read_forced; "
+            f"write_and_read_forced({io_dir!r}, gb=10.0)"
         ),
         "cuda_mem": (
             f"from run_demo_multinode import cuda_memory_operations; "
@@ -359,7 +361,8 @@ def main(argv: list[str] | None = None) -> int:
     session_path = os.path.join(output_dir, "session")
 
     service = build_perfmonitor_service()
-    service.start_monitoring(interval=2.0, monitor_type="slurm_multinode")
+    # 4 Hz sampling
+    service.start_monitoring(interval=0.25, monitor_type="slurm_multinode")
     service.show_resources()
 
     # Discover allocated nodes
@@ -369,9 +372,9 @@ def main(argv: list[str] | None = None) -> int:
 
     # Run the workload sequentially on each node
     phase_labels = [
-        ("compute_pi",    "compute_pi with all CPUs"),
-        ("fill_memory",   "fill 2.5 GB memory"),
-        ("io",            "write/read 1 GB"),
+        ("compute_pi",    "compute_pi with all CPUs-1"),
+        ("fill_memory",   "fill 32 GB memory"),
+        ("io",            "write/read 10 GB"),
         ("cuda_mem",      "CUDA memory operations"),
         ("cuda_compute",  "CUDA heavy computation"),
     ]

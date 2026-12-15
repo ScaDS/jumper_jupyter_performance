@@ -33,7 +33,8 @@ collectors:
     inject: []
     handler:
       _target_: jumper_extension.monitor.metrics.handlers.CumulativeRateHandler
-      columns: [io_read_count, io_write_count, io_read, io_write]
+      columns: [io_read_count, io_write_count, io_read, io_write,
+                io_read_chars, io_write_chars]
 
 # Collectors below are only built when a monitor explicitly opts in via
 # ``extra_collectors`` (e.g. the slurm_multinode backend enables "network").
