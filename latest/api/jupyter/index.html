@@ -638,6 +638,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/python-custom-collector/" class="md-nav__link">
         
   
@@ -1036,6 +1064,17 @@
     <span class="md-ellipsis">
       
         show_cell_history
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#jumper_extension.ipython.magics.PerfmonitorMagics.show_cell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        show_cell
       
     </span>
   </a>
@@ -2039,6 +2078,17 @@
     <span class="md-ellipsis">
       
         show_cell_history
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#jumper_extension.ipython.magics.PerfmonitorMagics.show_cell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        show_cell
       
     </span>
   </a>
@@ -6434,6 +6484,93 @@ a live or imported monitoring session.</p>
 <span class="sd">        %show_cell_history</span>
 <span class="sd">    """</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">magic_adapter</span><span class="o">.</span><span class="n">show_cell_history</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h2 id="jumper_extension.ipython.magics.PerfmonitorMagics.show_cell" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">show_cell</span><span class="p">(</span><span class="n">line</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Pretty-print the code of a recorded cell.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>line</code>
+            </td>
+            <td>
+                  <code><span title="str">str</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Optional cell index. Empty prints all cells.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+        <p>Returns:
+    None</p>
+
+
+<p><span class="doc-section-title">Examples:</span></p>
+    <p>%show_cell 5        # print only cell #5
+%show_cell          # print all recorded cells</p>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>jumper_extension/ipython/magics.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">408</span>
+<span class="normal">409</span>
+<span class="normal">410</span>
+<span class="normal">411</span>
+<span class="normal">412</span>
+<span class="normal">413</span>
+<span class="normal">414</span>
+<span class="normal">415</span>
+<span class="normal">416</span>
+<span class="normal">417</span>
+<span class="normal">418</span>
+<span class="normal">419</span>
+<span class="normal">420</span>
+<span class="normal">421</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="nd">@line_magic</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">show_cell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Pretty-print the code of a recorded cell.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        line: Optional cell index. Empty prints all cells.</span>
+<span class="sd">    Returns:</span>
+<span class="sd">        None</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        %show_cell 5        # print only cell #5</span>
+<span class="sd">        %show_cell          # print all recorded cells</span>
+<span class="sd">    """</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">magic_adapter</span><span class="o">.</span><span class="n">show_cell</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>

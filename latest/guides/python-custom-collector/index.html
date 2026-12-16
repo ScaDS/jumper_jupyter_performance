@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://scads.github.io/jumper_jupyter_performance/guides/python-custom-collector/">
       
       
-        <link rel="prev" href="../custom-monitor/">
+        <link rel="prev" href="../metrics/">
       
       
         <link rel="next" href="../c-custom-collector/">
@@ -620,6 +620,34 @@
     
   
     Custom Monitors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics Reference
   
 
     
@@ -1894,8 +1922,12 @@ Built-in handlers live in <code>jumper_extension/monitor/metrics/handlers.py</co
 <h2 id="step-3-register-in-collectorsyaml">Step 3 — Register in <code>collectors.yaml</code></h2>
 <div class="highlight"><pre><span></span><code><span class="c1"># jumper_extension/config/collectors/python/collectors.yaml</span>
 <span class="nt">collectors</span><span class="p">:</span>
-<span class="w">  </span><span class="c1"># ... existing collectors ...</span>
+<span class="w">  </span><span class="c1"># ... existing always-on collectors (cpu, memory, io, gpu) ...</span>
 
+<span class="c1"># Collectors under optional_collectors are only built when a monitor opts</span>
+<span class="c1"># in via extra_collectors (slurm_multinode enables "network" and</span>
+<span class="c1"># "infiniband"); register under collectors: for always-on metrics instead.</span>
+<span class="nt">optional_collectors</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">network</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">_target_</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">jumper_extension.monitor.metrics.network.psutil.PsutilNetworkCollector</span>
 <span class="w">    </span><span class="nt">inject</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
