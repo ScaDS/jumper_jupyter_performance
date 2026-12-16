@@ -638,6 +638,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../guides/metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Metrics Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../guides/python-custom-collector/" class="md-nav__link">
         
   
@@ -1093,6 +1121,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#jumper_extension.core.service.PerfmonitorService.show_cell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        show_cell
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#jumper_extension.core.service.PerfmonitorService.export_session" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1152,6 +1191,17 @@
     <span class="md-ellipsis">
       
         monitored
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Examples
       
     </span>
   </a>
@@ -2101,6 +2151,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#jumper_extension.core.service.PerfmonitorService.show_cell" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        show_cell
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#jumper_extension.core.service.PerfmonitorService.export_session" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2160,6 +2221,17 @@
     <span class="md-ellipsis">
       
         monitored
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Examples
       
     </span>
   </a>
@@ -10364,6 +10436,101 @@ widget, if available.</p>
 <div class="doc doc-object doc-function">
 
 
+<h2 id="jumper_extension.core.service.PerfmonitorService.show_cell" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">show_cell</span><span class="p">(</span><span class="n">cell_index</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+
+</h2>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Pretty-print the code of recorded cells.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>cell_index</code>
+            </td>
+            <td>
+                  <code><span title="typing.Optional">Optional</span>[<span title="int">int</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Index of a single cell to print, or None for all.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code>None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>None</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>jumper_extension/core/service.py</code></summary>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal">224</span>
+<span class="normal">225</span>
+<span class="normal">226</span>
+<span class="normal">227</span>
+<span class="normal">228</span>
+<span class="normal">229</span>
+<span class="normal">230</span>
+<span class="normal">231</span>
+<span class="normal">232</span>
+<span class="normal">233</span></pre></div></td><td class="code"><div><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">show_cell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cell_index</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Pretty-print the code of recorded cells.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        cell_index: Index of a single cell to print, or None for all.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        None</span>
+<span class="sd">    """</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">cell_history</span><span class="o">.</span><span class="n">print</span><span class="p">(</span><span class="n">cell_index</span><span class="p">)</span>
+</code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h2 id="jumper_extension.core.service.PerfmonitorService.export_session" class="doc doc-heading">
             <code class="highlight language-python"><span class="n">export_session</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
@@ -11219,7 +11386,22 @@ the cell history.  If omitted, a placeholder is used.</p>
 
     </div>
 
-</div>
+</div><h2 id="examples"><strong>Examples</strong></h2>
+<p>Worked Python-API examples live in the <code>demos/</code> directory of the
+repository:</p>
+<ul>
+<li><code>demos/quick_start.ipynb</code> — minimal end-to-end session (start, run,
+  report, plot, export).</li>
+<li><code>demos/export_session.ipynb</code> / <code>demos/import_session.ipynb</code> — saving
+  a session and re-loading it for offline analysis.</li>
+<li><code>demos/metric_demo.ipynb</code>, <code>demos/perfmonitor_pickle_plot.ipynb</code> —
+  metric exploration and pickled plot objects.</li>
+<li><code>demos/noJUmP/</code> — <strong>batch-mode usage without the Jupyter extension</strong>:
+  <code>run_demo*.py</code> scripts drive monitoring programmatically inside SLURM
+  batch jobs (<code>*.sbatch</code>, incl. multi-node via <code>slurm_multinode</code>), and
+  <code>analyze_results.ipynb</code> imports the exported session afterwards —
+  the reference pattern for HPC workflows.</li>
+</ul>
 
 
 
