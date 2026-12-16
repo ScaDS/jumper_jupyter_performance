@@ -15,12 +15,28 @@ To add a custom renderer, import register and decorate your function:
         )
 """
 
-import re
-
 from jumper_extension.adapters.visualizer.render import RENDERERS, PlotResult, SeriesItem, register  # noqa: F401
 
 _IO_BYTE_COLUMNS = ("io_read", "io_write")
 _IO_COLUMNS = ("io_read", "io_write", "io_read_count", "io_write_count")
+
+
+def resolve_title(title, level, hardware):
+    """Substitute hardware counts into title placeholders.
+
+    ``{num_cpus}`` resolves to ``num_system_cpus`` at the ``system`` level
+    (per-core metrics span all physical cores) and to the allocated
+    ``num_cpus`` otherwise — matching the cpu_util normalization.
+    ``{num_gpus}`` resolves to ``num_gpus``.
+    """
+    num_cpus = (
+        hardware.num_system_cpus if level == "system" else hardware.num_cpus
+    )
+    return (
+        title
+        .replace("{num_cpus}", str(num_cpus))
+        .replace("{num_gpus}", str(hardware.num_gpus))
+    )
 
 
 @register("single_series")
@@ -52,7 +68,7 @@ def render_single_series(df, config, level, hardware, io_window):
                 linestyle="solid",
             )
         ],
-        title=config.title,
+        title=resolve_title(config.title, level, hardware),
         ylim=ylim,
     )
 
@@ -63,9 +79,7 @@ def render_summary_series(df, config, level, hardware, io_window):
     if not available:
         return None
 
-    title = config.title
-    if level == "system":
-        title = re.sub(r"\d+", str(hardware.num_system_cpus), title)
+    title = resolve_title(config.title, level, hardware)
 
     linestyles = ["dotted", "solid", "dashed"]
     opacities = [0.35, 1.0, 0.35]
@@ -121,7 +135,11 @@ def render_multi_series(df, config, level, hardware, io_window):
             linestyle="solid",
         ))
 
-    return PlotResult(series=series_items, title=config.title, ylim=config.ylim)
+    return PlotResult(
+        series=series_items,
+        title=resolve_title(config.title, level, hardware),
+        ylim=config.ylim,
+    )
 
 
 @register("composite_series")
@@ -142,7 +160,11 @@ def render_composite_series(df, config, level, hardware, io_window):
     if not series_items:
         return None
 
-    return PlotResult(series=series_items, title=config.title, ylim=config.ylim)
+    return PlotResult(
+        series=series_items,
+        title=resolve_title(config.title, level, hardware),
+        ylim=config.ylim,
+    )
 
 
 # === User-defined renderers ===

@@ -50,7 +50,10 @@ class _NodeConnection:
             f" --interval {interval}{levels_arg}"
         )
 
-        # Use srun to launch the collector on the specific node
+        # Use srun to launch the collector on the specific node.  Request
+        # the job's per-node CPU count so the collector's cpuset (and thus
+        # num_cpus / cpu_handles) reflects the allocation — without it each
+        # step is pinned to a single core regardless of --cpus-per-task.
         srun_cmd = [
             "srun",
             "--overlap",
@@ -58,8 +61,11 @@ class _NodeConnection:
             "--nodelist=" + self.hostname,
             "--ntasks=1",
             "--unbuffered",
-            "bash", "-c", collector_cmd
         ]
+        cpus_per_node = _job_cpus_per_node()
+        if cpus_per_node:
+            srun_cmd.append(f"--cpus-per-task={cpus_per_node}")
+        srun_cmd += ["bash", "-c", collector_cmd]
 
         logger.info(f"[JUmPER]: Launching collector on {self.hostname} via srun")
         logger.debug(f"[JUmPER]: srun command: {' '.join(srun_cmd)}")

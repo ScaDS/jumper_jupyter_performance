@@ -7,7 +7,7 @@ subsets:
     cpu:
       type: multi_series
       prefix: cpu_util_
-      title: "CPU Utilization (%) - Across Cores"
+      title: "CPU Utilization (%) - Across {num_cpus} Cores"
       ylim: [0, 100]
       label: "CPU Utilization (All Cores)"
 
@@ -15,19 +15,19 @@ subsets:
     gpu_util:
       type: multi_series
       prefix: gpu_util_
-      title: "GPU Utilization (%) - Across GPUs"
+      title: "GPU Utilization (%) - Across {num_gpus} GPUs"
       ylim: [0, 100]
       label: "GPU Utilization (All GPUs)"
     gpu_band:
       type: multi_series
       prefix: gpu_band_
-      title: "GPU Memory Utilization (%) - Across GPUs"
+      title: "GPU Memory Utilization (%) - Across {num_gpus} GPUs"
       ylim: [0, 100]
       label: "GPU Memory Utilization (All GPUs)"
     gpu_mem:
       type: multi_series
       prefix: gpu_mem_
-      title: "GPU Memory Usage (GB) - Across GPUs"
+      title: "GPU Memory Usage (GB) - Across {num_gpus} GPUs"
       ylim: null  # patched at attach() from hardware.gpu_memory
       label: "GPU Memory (All GPUs)"
 
@@ -35,7 +35,7 @@ subsets:
     cpu_summary:
       type: summary_series
       columns: [cpu_util_min, cpu_util_avg, cpu_util_max]
-      title: "CPU Utilization (%)"
+      title: "CPU Utilization (%) - Across {num_cpus} Cores"
       ylim: [0, 100]
       label: "CPU Utilization Summary"
 
@@ -43,19 +43,19 @@ subsets:
     gpu_util_summary:
       type: summary_series
       columns: [gpu_util_min, gpu_util_avg, gpu_util_max]
-      title: "GPU Utilization (%)"
+      title: "GPU Utilization (%) - Across {num_gpus} GPUs"
       ylim: [0, 100]
       label: "GPU Utilization Summary"
     gpu_band_summary:
       type: summary_series
       columns: [gpu_band_min, gpu_band_avg, gpu_band_max]
-      title: "GPU Memory Utilization (%)"
+      title: "GPU Memory Utilization (%) - Across {num_gpus} GPUs"
       ylim: [0, 100]
       label: "GPU Memory Utilization Summary"
     gpu_mem_summary:
       type: summary_series
       columns: [gpu_mem_min, gpu_mem_avg, gpu_mem_max]
-      title: "GPU Memory Usage (GB)"
+      title: "GPU Memory Usage (GB) - Across {num_gpus} GPUs"
       ylim: null  # patched at attach() from hardware.gpu_memory
       label: "GPU Memory Summary"
 
