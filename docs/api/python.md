@@ -85,9 +85,27 @@ sections.
       members:
         - show_resources
         - show_cell_history
+        - show_cell
         - export_session
         - import_session
         - fast_setup
         - start_script_recording
         - stop_script_recording
         - monitored
+
+## **Examples**
+
+Worked Python-API examples live in the `demos/` directory of the
+repository:
+
+- `demos/quick_start.ipynb` — minimal end-to-end session (start, run,
+  report, plot, export).
+- `demos/export_session.ipynb` / `demos/import_session.ipynb` — saving
+  a session and re-loading it for offline analysis.
+- `demos/metric_demo.ipynb`, `demos/perfmonitor_pickle_plot.ipynb` —
+  metric exploration and pickled plot objects.
+- `demos/noJUmP/` — **batch-mode usage without the Jupyter extension**:
+  `run_demo*.py` scripts drive monitoring programmatically inside SLURM
+  batch jobs (`*.sbatch`, incl. multi-node via `slurm_multinode`), and
+  `analyze_results.ipynb` imports the exported session afterwards —
+  the reference pattern for HPC workflows.

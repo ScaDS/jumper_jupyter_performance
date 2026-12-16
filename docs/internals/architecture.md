@@ -47,7 +47,7 @@ The `Underlying Structure` diagram focuses on the internal levels that support t
 
 - **Low‑level adapters**  
   Components that directly interact with the runtime environment and raw data:
-  - `monitor` — collects metrics such as CPU, memory, GPU, and I/O usage. Supports both live and offline modes.  
+  - `monitor` — collects metrics such as CPU, memory, GPU, and I/O usage through pluggable backends (`thread`, `subprocess_python`, `slurm_multinode`, `native_c`). Each backend drives a pipeline of `CollectorBackend` + `StorageHandler` pairs registered in `config/collectors/`; backends may additionally opt into `optional_collectors` such as `network` and `infiniband`. Supports both live and offline modes.  
   - `data` — stores performance samples and exposes them as pandas `DataFrame` objects for higher‑level components.  
   - `cell_history` — records executed cells, timestamps, durations, and metadata, allowing reports and plots to be aligned with notebook cells.  
   - `analyzer` — performs higher‑level analysis and classification on top of recorded metrics.
@@ -70,14 +70,27 @@ jumper_extension/ — main Python package
 │  ├─ state.py — state management, settings dataclasses and snapshots of user configuration  
 │  ├─ parsers.py — argument parsers for magics and CLI-like flows  
 │  └─ messages.py — centralized user-facing messages and formatting  
+├─ monitor/ — monitoring stack (backends, metric collectors, pipeline)  
+│  ├─ __init__.py  
+│  ├─ common.py — shared monitor types and NodeInfo assembly  
+│  ├─ pipeline.py — collection pipeline driving collectors and handlers  
+│  ├─ backends/ — monitor backends (`thread`, `subprocess_python`, `slurm_multinode`, `native_c`)  
+│  ├─ metrics/ — collector backends per metric group (cpu, memory, io, gpu, process, network, infiniband) plus `handlers.py` storage handlers  
+│  ├─ benchmark/ — standalone benchmark used to exercise the monitors  
+│  └─ sanity.py — sanity checks run when monitoring starts  
+├─ config/ — declarative configuration  
+│  ├─ __init__.py  
+│  ├─ models.py — pydantic models for collector/plot config  
+│  ├─ plots.yaml — metric subsets, labels, and scope hints for plots  
+│  ├─ utils.py — config loading helpers  
+│  └─ collectors/ — `collectors.yaml` registrations per backend (`python`, `c`), including `optional_collectors`  
 ├─ adapters/ — feature implementations and integrations  
 │  ├─ __init__.py  
-│  ├─ monitor.py — live and offline performance monitors (PerformanceMonitor, OfflinePerformanceMonitor)  
 │  ├─ cell_history.py — capture and persistence of executed notebook cells  
-│  ├─ data.py — performance data model and CSV/JSON import/export  
+│  ├─ data/ — performance data model and CSV/JSON import/export (`data.py`, `node.py`)  
 │  ├─ reporter.py — text/HTML performance reporting built on templates  
 │  ├─ analyzer.py — performance classification logic  
-│  ├─ visualizer.py — plotting and interactive visualization  
+│  ├─ visualizer/ — plotting and interactive visualization (`visualizer.py`, `renderers.py`, `backends/` for plotly and matplotlib)  
 │  ├─ session.py — session export/import (CSV/JSON + manifest, offline monitor wiring)  
 │  └─ script_writer.py — notebook-to-script recording based on cell history and settings snapshots  
 ├─ ipython/ — thin IPython integration layer  
@@ -87,7 +100,8 @@ jumper_extension/ — main Python package
 │  └─ utilities.py — IPython-specific helper utilities  
 └─ templates/ — frontend components (HTML templates, CSS, assets)  
    ├─ __init__.py  
-   └─ report/ — performance report templates, styles, and static assets
+   ├─ report/ — performance report templates, styles, and static assets  
+   └─ visualizer/ — interactive plot UI (per-component HTML/JS/CSS)
 ```
 
 For details on individual public methods and usage patterns, see the [Public API](../api/index.md) section.

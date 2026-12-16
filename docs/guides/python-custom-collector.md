@@ -92,8 +92,12 @@ Built-in handlers live in `jumper_extension/monitor/metrics/handlers.py`:
 ```yaml
 # jumper_extension/config/collectors/python/collectors.yaml
 collectors:
-  # ... existing collectors ...
+  # ... existing always-on collectors (cpu, memory, io, gpu) ...
 
+# Collectors under optional_collectors are only built when a monitor opts
+# in via extra_collectors (slurm_multinode enables "network" and
+# "infiniband"); register under collectors: for always-on metrics instead.
+optional_collectors:
   network:
     _target_: jumper_extension.monitor.metrics.network.psutil.PsutilNetworkCollector
     inject: []

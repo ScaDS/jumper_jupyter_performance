@@ -22,6 +22,7 @@ nav:
           - Python Script Export: guides/script-export.md
           - Plot Export: guides/plot-export.md
           - Custom Monitors: guides/custom-monitor.md
+          - Metrics Reference: guides/metrics.md
           - Custom Python Collectors: guides/python-custom-collector.md
           - Custom C Collectors: guides/c-custom-collector.md
           - Visualizing Custom Collector Metrics: guides/visualizing-custom-collector-metrics.md

@@ -55,7 +55,8 @@ All jumper-extension magic commands are available and executed locally:
 | `%perfmonitor_stop` | Stop performance monitoring |
 | `%perfmonitor_perfreport` | View performance report |
 | `%perfmonitor_plot` | Plot performance data |
-| `%cell_history` | View cell execution history |
+| `%show_cell_history` | View cell execution history (interactive table) |
+| `%show_cell [index]` | Pretty-print the code of a recorded cell |
 
 For complete documentation on jumper-extension commands, see the [jumper-extension documentation](https://scads.github.io/jumper_jupyter_performance/).
 

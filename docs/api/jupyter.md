@@ -63,6 +63,7 @@ script recording helpers.
       members:
         - perfmonitor_resources
         - show_cell_history
+        - show_cell
         - export_session
         - import_session
         - perfmonitor_fast_setup
