@@ -101,9 +101,17 @@ class SessionExporter:
         for level in self.monitor.nodes.levels:
             try:
                 df_out = self.monitor.nodes.view(level=level, cell_history=self.cell_history)
-            except Exception:
+            except Exception as exc:
+                self.logger.warning(
+                    f"[JUmPER]: Export of level '{level}' failed: {exc}"
+                )
                 df_out = pd.DataFrame()
-            if not df_out.empty:
+            if df_out.empty:
+                self.logger.warning(
+                    f"[JUmPER]: Level '{level}' has no samples; "
+                    f"perf_{level}.csv not written"
+                )
+            else:
                 schemas_perf[level] = list(df_out.columns)
                 fname = level_filenames.get(level, f"perf_{level}.csv")
                 df_out.to_csv(os.path.join(export_dir, fname), index=False)

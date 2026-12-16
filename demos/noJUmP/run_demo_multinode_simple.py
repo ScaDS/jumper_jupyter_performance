@@ -30,6 +30,7 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 from jumper_extension.core.service import build_perfmonitor_service
 from jumper_extension.monitor.backends.slurm_multinode.monitor import (
     SlurmMultinodeMonitor,
+    _job_cpus_per_node,
 )
 from jumper_extension.utilities import is_slurm_available
 
@@ -64,6 +65,11 @@ def run_phase(script_dir: str, phase: str, hostname: str = None,
         "--unbuffered",
         f"--chdir={script_dir}",
     ]
+    # srun does not inherit --cpus-per-task from sbatch (Slurm >= 22.05);
+    # without it the step is pinned to a single core.
+    cpus_per_node = _job_cpus_per_node()
+    if cpus_per_node:
+        cmd.append(f"--cpus-per-task={cpus_per_node}")
     if hostname:
         cmd.append(f"--nodelist={hostname}")
     cmd += [sys.executable, "-c", PHASES[phase]]
