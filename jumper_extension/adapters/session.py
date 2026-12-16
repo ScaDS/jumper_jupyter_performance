@@ -35,6 +35,7 @@ class SessionExporter:
         """
         export_dir, zip_target = self._determine_export_paths(path)
         os.makedirs(export_dir, exist_ok=True)
+        self._remove_stale_session_files(export_dir)
 
         schemas_perf = self._export_performance_data(export_dir)
         ch_df = self._export_cell_history(export_dir)
@@ -66,6 +67,19 @@ class SessionExporter:
             export_dir = os.path.abspath(path or self._default_session_dirname())
 
         return export_dir, zip_target
+
+    def _remove_stale_session_files(self, export_dir: str) -> None:
+        """Delete leftover session files from a previous export into the
+        same directory — otherwise stale ``perf_*.csv`` files can shadow
+        levels that produced no data in this run (mixing sessions)."""
+        for name in os.listdir(export_dir):
+            if name in ("manifest.json", "cell_history.csv") or (
+                name.startswith("perf_") and name.endswith(".csv")
+            ):
+                try:
+                    os.remove(os.path.join(export_dir, name))
+                except OSError:
+                    pass
 
     def _export_performance_data(self, export_dir: str) -> Dict[str, List[str]]:
         """Export performance data CSVs for each monitoring level.

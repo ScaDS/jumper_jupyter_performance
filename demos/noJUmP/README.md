@@ -17,7 +17,8 @@ Two variants are provided:
 
 `run_demo_simple.py` is a minimal check that only needs Python — no
 PyTorch, CUDA or environment modules.  It runs ~40 s of sleeps, CPU burn
-and a 500 MB allocation, then exports to `run_simple_YYYYMMDD_HHMMSS/`.
+and a 500 MB allocation, then exports to `run_simple_YYYYMMDD_HHMMSS_job<ID>/`
+(the `_job<ID>` suffix is added when running under SLURM).
 
 ```bash
 git clone https://github.com/ScaDS/jumper_jupyter_performance.git
@@ -35,7 +36,7 @@ sbatch run_demo_multinode_simple.sbatch   # multi-node variant (2 nodes)
 
 The multi-node variant runs sleep / CPU burn / 500 MB on each node in turn,
 then a CPU burn on all nodes at once, and exports to
-`run_multinode_simple_YYYYMMDD_HHMMSS/`.
+`run_multinode_simple_YYYYMMDD_HHMMSS_job<ID>/`.
 
 ## Prerequisites
 
@@ -82,9 +83,10 @@ is included in the filenames.
 
 ### Output files
 
-Each run creates a timestamped subdirectory `run_YYYYMMDD_HHMMSS/`
-containing all exported data (shown with `user` level; replace with
-`slurm` when running under SLURM):
+Each run creates a timestamped subdirectory `run_YYYYMMDD_HHMMSS[_job<ID>]/`
+(`_job<ID>` is appended under SLURM so concurrent jobs never share an
+output directory) containing all exported data (shown with `user` level;
+replace with `slurm` when running under SLURM):
 
 | File | Description |
 |---|---|
@@ -131,8 +133,8 @@ sbatch run_demo_multinode.sbatch
 The sbatch script requests 2 nodes by default.  Adjust the `#SBATCH`
 directives as needed (e.g. `--nodes=4` for more nodes).
 
-Each run creates a timestamped subdirectory `run_multinode_YYYYMMDD_HHMMSS/`
-containing:
+Each run creates a timestamped subdirectory
+`run_multinode_YYYYMMDD_HHMMSS_job<ID>/` containing:
 
 | File | Description |
 |---|---|
@@ -148,8 +150,8 @@ SLURM output (stdout/stderr) is written to `nojump_multinode_<jobid>.out` /
 
 An analysis notebook is provided in `analyze_results.ipynb`.
 
-The notebook automatically finds the latest `run_YYYYMMDD_HHMMSS/` or
-`run_multinode_YYYYMMDD_HHMMSS/` subdirectory.  It shows three ways to load
+The notebook automatically finds the latest `run_YYYYMMDD_HHMMSS[_job<ID>]/`
+or `run_multinode_YYYYMMDD_HHMMSS[_job<ID>]/` subdirectory.  It shows three ways to load
 and inspect the exported data:
 
 1. **Session import** — `%import_session` via the JUmPER extension,

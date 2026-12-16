@@ -29,7 +29,7 @@ python run_demo_multinode.py "$@"
 
 echo ""
 echo "Demo finished at $(date)"
-echo "Outputs saved to run_multinode_<timestamp>/ subdirectory:"
+echo "Outputs saved to run_multinode_<timestamp>_job${SLURM_JOB_ID}/ subdirectory:"
 echo "  - perf_plot_slurm.jpeg"
 echo "  - perf_data_slurm.pkl"
 echo "  - perf_data_slurm.csv"

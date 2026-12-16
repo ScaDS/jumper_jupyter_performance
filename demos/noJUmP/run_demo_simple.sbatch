@@ -47,4 +47,4 @@ python run_demo_simple.py
 
 echo ""
 echo "Demo finished at $(date)"
-echo "Outputs saved to run_simple_<timestamp>/ subdirectory"
+echo "Outputs saved to run_simple_<timestamp>_job${SLURM_JOB_ID}/ subdirectory"

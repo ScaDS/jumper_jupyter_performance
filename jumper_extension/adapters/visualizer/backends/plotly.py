@@ -486,9 +486,18 @@ class PlotlyPerformanceVisualizer(PerformanceVisualizer):
                             except (KeyError, TypeError):
                                 ylims[metric][level][key] = [0, 1]
                         else:
+                            logger.debug(
+                                f"[JUmPER]: '{metric}' produced no figure "
+                                f"at level '{level}' (idle={key}); "
+                                f"columns: {list(df.columns)[:12]}"
+                            )
                             figures[metric][level][key] = None
                             ylims[metric][level][key]   = [0, 1]
-                    except Exception:
+                    except Exception as exc:
+                        logger.warning(
+                            f"[JUmPER]: Figure build failed for "
+                            f"'{metric}' at level '{level}' (idle={key}): {exc}"
+                        )
                         figures[metric][level][key] = None
                         ylims[metric][level][key]   = [0, 1]
         return figures, ylims

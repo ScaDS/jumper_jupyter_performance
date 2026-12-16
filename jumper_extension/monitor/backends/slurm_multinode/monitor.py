@@ -27,30 +27,39 @@ from jumper_extension.utilities import get_available_levels
 logger = logging.getLogger("extension")
 
 
-def _job_cpus_per_node() -> Optional[int]:
-    """Resolve the job's allocated CPUs per node from SLURM env vars.
-
-    ``SLURM_CPUS_ON_NODE`` is the job's CPU count on the head node
-    (correct for homogeneous allocations).  ``SLURM_JOB_CPUS_PER_NODE``
-    uses the packed format ``"32"`` / ``"32(x2)"`` / ``"4,8"`` — the
-    leading integer is the per-node count.  ``SLURM_CPUS_PER_TASK`` is
-    the last-resort per-task value.
-    """
-    val = os.environ.get("SLURM_CPUS_ON_NODE", "")
-    if val.isdigit():
-        return int(val)
-    val = os.environ.get("SLURM_JOB_CPUS_PER_NODE", "")
+def _leading_int(val: str) -> Optional[int]:
+    """Parse the leading integer of packed SLURM lists ("32", "32(x2)", "4,8")."""
     digits = ""
     for ch in val:
         if ch.isdigit():
             digits += ch
         else:
             break
-    if digits:
-        return int(digits)
-    val = os.environ.get("SLURM_CPUS_PER_TASK", "")
-    if val.isdigit():
-        return int(val)
+    return int(digits) if digits else None
+
+
+def _job_cpus_per_node() -> Optional[int]:
+    """Resolve the job's CPUs per node from SLURM env vars.
+
+    ``SLURM_TASKS_PER_NODE`` × ``SLURM_CPUS_PER_TASK`` is preferred: on
+    exclusive allocations ``SLURM_CPUS_ON_NODE``/``SLURM_JOB_CPUS_PER_NODE``
+    report the whole node (e.g. 128), while tasks only requested e.g.
+    1×32 — and the requested count is the normalization users expect.
+    The node-total envs remain as fallbacks, ``SLURM_CPUS_PER_TASK``
+    as last resort.  Packed formats resolve via the leading integer.
+    """
+    tasks = _leading_int(os.environ.get("SLURM_TASKS_PER_NODE", ""))
+    cpt = _leading_int(os.environ.get("SLURM_CPUS_PER_TASK", ""))
+    if tasks and cpt:
+        return tasks * cpt
+    for var in (
+        "SLURM_CPUS_ON_NODE",
+        "SLURM_JOB_CPUS_PER_NODE",
+        "SLURM_CPUS_PER_TASK",
+    ):
+        n = _leading_int(os.environ.get(var, ""))
+        if n:
+            return n
     return None
 
 

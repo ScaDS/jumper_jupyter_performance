@@ -65,7 +65,9 @@ def main() -> int:
     base_dir = os.path.dirname(os.path.abspath(__file__))
     export_level = "slurm" if is_slurm_available() else "user"
     timestamp = time.strftime("%Y%m%d_%H%M%S")
-    output_dir = os.path.join(base_dir, f"run_simple_{timestamp}")
+    job_id = os.environ.get("SLURM_JOB_ID")
+    run_tag = f"{timestamp}_job{job_id}" if job_id else timestamp
+    output_dir = os.path.join(base_dir, f"run_simple_{run_tag}")
     os.makedirs(output_dir, exist_ok=True)
     jpeg_path = os.path.join(output_dir, f"perf_plot_{export_level}.jpeg")
     pickle_path = os.path.join(output_dir, f"perf_data_{export_level}.pkl")
