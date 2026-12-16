@@ -70,8 +70,22 @@ class CellHistory:
             return self.data
         return self.data.iloc[start:end]
 
-    def print(self):
-        for _, cell in self.data.iterrows():
+    def print(self, cell_index=None):
+        """Pretty-print recorded cells.
+
+        With *cell_index* given, only that cell is printed; otherwise all
+        cells in the history are printed.
+        """
+        rows = self.data.iterrows()
+        if cell_index is not None:
+            match = self.data[self.data["cell_index"] == cell_index]
+            if match.empty:
+                logger.warning(
+                    f"[JUmPER]: No cell with index {cell_index} in history"
+                )
+                return
+            rows = match.iterrows()
+        for _, cell in rows:
             print(
                 f"Cell #{int(cell['cell_index'])} - Duration: "
                 f"{cell['duration']:.2f}s"

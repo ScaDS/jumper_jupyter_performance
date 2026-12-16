@@ -221,6 +221,17 @@ class PerfmonitorService:
         """
         self.cell_history.show_itable()
 
+    def show_cell(self, cell_index: Optional[int] = None) -> None:
+        """Pretty-print the code of recorded cells.
+
+        Args:
+            cell_index: Index of a single cell to print, or None for all.
+
+        Returns:
+            None
+        """
+        self.cell_history.print(cell_index)
+
     def start_monitoring(
         self,
         interval: Optional[float] = None,
@@ -933,6 +944,20 @@ class PerfmonitorMagicAdapter:
         """Show interactive table of all executed cells with timestamps and durations."""
         self.service.show_cell_history()
 
+    def show_cell(self, line: str):
+        """Pretty-print one cell's code (or all when no index is given)."""
+        cell_index = None
+        arg = line.strip()
+        if arg:
+            try:
+                cell_index = int(arg)
+            except ValueError:
+                logger.warning(
+                    f"[JUmPER]: Invalid cell index '{arg}' — expected an integer"
+                )
+                return
+        self.service.show_cell(cell_index)
+
     def perfmonitor_start(self, line: str):
         """Start performance monitoring with specified interval (default: 1 second)."""
         if line:
@@ -1086,6 +1111,7 @@ class PerfmonitorMagicAdapter:
             "perfmonitor_help -- show this comprehensive help",
             "perfmonitor_resources -- show available hardware resources",
             "show_cell_history -- show interactive table of cell execution history",
+            "show_cell [cell_index] -- pretty-print code of a recorded cell (all cells if omitted)",
             "perfmonitor_start [interval] [--monitor TYPE] -- start monitoring (default: 1s, monitor=default)",
             "perfmonitor_stop -- stop monitoring",
             "perfmonitor_perfreport [--cell RANGE] [--level LEVEL] -- show report",

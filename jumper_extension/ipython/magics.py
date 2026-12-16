@@ -406,6 +406,21 @@ class PerfmonitorMagics(Magics):
         self.magic_adapter.show_cell_history(line)
 
     @line_magic
+    def show_cell(self, line: str) -> None:
+        """Pretty-print the code of a recorded cell.
+
+        Args:
+            line: Optional cell index. Empty prints all cells.
+        Returns:
+            None
+
+        Examples:
+            %show_cell 5        # print only cell #5
+            %show_cell          # print all recorded cells
+        """
+        self.magic_adapter.show_cell(line)
+
+    @line_magic
     def perfmonitor_help(self, line: str) -> None:
         """Show comprehensive help for all available magics.
 
