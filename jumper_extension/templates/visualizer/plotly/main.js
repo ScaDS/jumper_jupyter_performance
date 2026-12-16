@@ -70,7 +70,20 @@
     var layout = JSON.parse(JSON.stringify(figData.layout || {}));
     layout.shapes      = bnd.shapes;
     layout.annotations = bnd.annotations;
+    /* Scope hint rides in layout.meta — re-add it as a small annotation */
+    var scopeHint = (layout.meta && layout.meta.scope_hint) || '';
+    if (scopeHint) {
+      layout.annotations = [{
+        x: 0.5, xref: 'paper', y: 1.0, yref: 'paper', yshift: 15,
+        yanchor: 'bottom', xanchor: 'center', showarrow: false,
+        text: '<i>' + scopeHint + '</i>',
+        font: { size: 10, color: 'gray' }
+      }].concat(layout.annotations);
+    }
     layout.autosize    = true;
+    /* Let the resizable panel div drive the plot size */
+    delete layout.width;
+    delete layout.height;
     if (xRng) { layout.xaxis = layout.xaxis || {}; layout.xaxis.range = xRng; }
 
     renderPlotInPanel(plotDiv, figData.data || [], layout);

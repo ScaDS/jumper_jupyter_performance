@@ -208,6 +208,7 @@ class PlotlyPerformanceVisualizer(PerformanceVisualizer):
         for trace in metric_plot["traces"]:
             fig.add_trace(trace)
 
+        scope = metric_plot.get("scope") or ""
         fig.update_layout(
             title=metric_plot["title"],
             xaxis_title="Time (seconds)",
@@ -220,12 +221,28 @@ class PlotlyPerformanceVisualizer(PerformanceVisualizer):
                 x=0.5,
                 bgcolor="rgba(255,255,255,0.8)",
             ),
-            margin=dict(l=24, r=8, t=45, b=35),
+            margin=dict(l=24, r=8, t=54 if scope else 45, b=35),
             # Keep width container-driven, but use a compact height close to
             # former matplotlib proportions.
-            height=max(220, int(self.figsize[1] * 105)),
+            height=max(240, int(self.figsize[1] * 105)),
             autosize=True,
+            # JS rebuilds annotations from scratch, so the scope hint is
+            # carried via layout.meta and re-injected client-side.
+            meta={"scope_hint": scope},
         )
+        if scope:
+            fig.add_annotation(
+                x=0.5,
+                xref="paper",
+                y=1.0,
+                yref="paper",
+                yshift=15,
+                yanchor="bottom",
+                xanchor="center",
+                showarrow=False,
+                text=f"<i>{scope}</i>",
+                font=dict(size=10, color="gray"),
+            )
         fig.update_xaxes(showgrid=True)
         fig.update_yaxes(showgrid=True, range=list(metric_plot["ylim"]))
         if include_boundaries:
@@ -265,9 +282,32 @@ class PlotlyPerformanceVisualizer(PerformanceVisualizer):
             rows=len(prepared),
             cols=1,
             shared_xaxes=True,
-            vertical_spacing=0.08,
+            vertical_spacing=0.10,
             subplot_titles=[item[1]["title"] for item in prepared],
         )
+
+        # Lift each subplot title up and put the scope hint in a
+        # small-font annotation anchored where the title used to sit.
+        title_annots = list(fig.layout.annotations)
+        for idx, (_, metric_plot) in enumerate(prepared):
+            if idx >= len(title_annots):
+                break
+            ann = title_annots[idx]
+            ann.yshift = (ann.yshift or 0) + 15
+            scope = metric_plot.get("scope") or ""
+            if not scope:
+                continue
+            fig.add_annotation(
+                x=ann.x,
+                xref=ann.xref,
+                y=ann.y,
+                yref=ann.yref,
+                yshift=3,
+                yanchor="bottom",
+                showarrow=False,
+                text=f"<i>{scope}</i>",
+                font=dict(size=10, color="gray"),
+            )
 
         for row, (metric, metric_plot) in enumerate(prepared, start=1):
             for trace in metric_plot["traces"]:
@@ -305,7 +345,7 @@ class PlotlyPerformanceVisualizer(PerformanceVisualizer):
             ),
             # Roughly match legacy matplotlib subplot density while staying
             # responsive in width.
-            height=max(260, int(270 * len(prepared))),
+            height=max(300, int(300 * len(prepared))),
             margin=dict(l=24, r=8, t=40, b=35),
             autosize=True,
         )
@@ -534,13 +574,7 @@ class PlotlyPerformanceVisualizer(PerformanceVisualizer):
         """Plot performance metrics using a self-contained pure HTML/JS output."""
         metrics_missing = not metric_subsets
         if metrics_missing:
-            metric_subsets = self.default_subsets
-            if self._hardware and self._hardware.num_gpus:
-                gpu_extra = tuple(
-                    s for s in ("gpu", "gpu_all")
-                    if s not in metric_subsets
-                )
-                metric_subsets = metric_subsets + gpu_extra
+            metric_subsets = self._default_metric_subsets()
 
         valid_cells = self.cell_history.view()
         if len(valid_cells) == 0:

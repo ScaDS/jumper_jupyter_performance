@@ -314,6 +314,26 @@ class PerformanceVisualizer:
             scope = self._LEVEL_SCOPE.get(level, "")
         return f"({scope})" if scope else ""
 
+    def _default_metric_subsets(self) -> tuple:
+        """Default subsets plus hardware/data-dependent extras.
+
+        Adds GPU subsets when GPUs are present, and the ``network`` /
+        ``infiniband`` subsets when the data actually contains ``net_*`` /
+        ``ib_*`` columns (e.g. sessions exported from slurm_multinode).
+        """
+        subsets = self.default_subsets
+        if self._hardware and self._hardware.num_gpus:
+            gpu_extra = tuple(
+                s for s in ("gpu", "gpu_all") if s not in subsets
+            )
+            subsets = subsets + gpu_extra
+        for subset, prefix in (("network", "net_"), ("infiniband", "ib_")):
+            if subset in self.subsets and self._data_has_columns_with_prefix(
+                prefix
+            ):
+                subsets = subsets + (subset,)
+        return subsets
+
     def _data_has_columns_with_prefix(self, prefix: str) -> bool:
         """Check whether any level's perf data contains columns starting
         with *prefix*."""
@@ -485,16 +505,7 @@ class PerformanceVisualizer:
     ):
         metrics_missing = not metric_subsets
         if metrics_missing:
-            metric_subsets = self.default_subsets
-            if self._hardware and self._hardware.num_gpus:
-                gpu_extra = tuple(
-                    s for s in ("gpu", "gpu_all")
-                    if s not in metric_subsets
-                )
-                metric_subsets = metric_subsets + gpu_extra
-            for subset, prefix in (("network", "net_"), ("infiniband", "ib_")):
-                if subset in self.subsets and self._data_has_columns_with_prefix(prefix):
-                    metric_subsets = metric_subsets + (subset,)
+            metric_subsets = self._default_metric_subsets()
 
         """Plot performance metrics with interactive widgets for
         configuration."""

@@ -72,18 +72,18 @@ class MatplotlibPerformanceVisualizer(PerformanceVisualizer):
         scope = self._scope_hint(config, level)
         ax.set_title(
             result.title + (" (No Idle)" if not show_idle else ""),
-            pad=16 if scope else None,
+            pad=20 if scope else None,
         )
         if scope:
             ax.annotate(
                 scope,
                 xy=(0.5, 1.0),
                 xycoords="axes fraction",
-                xytext=(0, 2),
+                xytext=(0, 3),
                 textcoords="offset points",
                 ha="center",
                 va="bottom",
-                fontsize="x-small",
+                fontsize=7,
                 fontstyle="italic",
                 color="dimgray",
             )

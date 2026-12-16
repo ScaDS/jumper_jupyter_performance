@@ -50,7 +50,8 @@
 /* ── Plot area inside each panel ─────────────────────────────────────────── */
 .jump-vis-plot-area {
   width: 100%;
-  min-height: 220px;
+  flex: 1 1 auto;
+  min-height: 240px;
 }
 
 /* ── Status messages ─────────────────────────────────────────────────────── */
