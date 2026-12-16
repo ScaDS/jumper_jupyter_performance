@@ -54,6 +54,13 @@ detected, regardless of what is listed here.
 
 ## Example — combining NetworkCollector with disk I/O on one panel
 
+!!! tip "Often not needed"
+    The interactive viewer already shows different metrics on separate,
+    resizable panels — usually the simplest way to compare disk and network.
+    Use `composite_series` only when two series must share **one** axes
+    (e.g. direct overlay comparison) — this metric is opt-in and not
+    shipped by default.
+
 A common HPC and ML scenario: you want to know whether your workload is
 bottlenecked by the local disk or by the network (e.g. data loaded from a
 Lustre/NFS mount). Both `io_read` and `net_bytes_recv` are collected as cumulative

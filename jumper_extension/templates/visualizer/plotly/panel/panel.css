@@ -15,6 +15,12 @@
 .jump-vis-panel {
   flex: 1 1 0;
   min-width: 280px;
+  display: flex;
+  flex-direction: column;
+  /* vertical drag handle (bottom-right); resize requires non-visible overflow */
+  resize: vertical;
+  overflow: auto;
+  min-height: 300px;
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 8px 10px;

@@ -164,6 +164,20 @@ function renderPlotInPanel(plotDiv, traces, layout) {
 
   function doPlot() {
     Plotly.newPlot(plotDiv, traces, layout, { responsive: true, displayModeBar: true });
+    /* Plotly's responsive flag only listens to window resize — observe the
+       plot area itself so drag-resizing the panel reflows the plot. */
+    if (typeof ResizeObserver !== 'undefined' && !plotDiv._jumpResizeObs) {
+      var pending = false;
+      plotDiv._jumpResizeObs = new ResizeObserver(function () {
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(function () {
+          pending = false;
+          if (plotDiv.isConnected) Plotly.Plots.resize(plotDiv);
+        });
+      });
+      plotDiv._jumpResizeObs.observe(plotDiv);
+    }
   }
 
   if (typeof window.Plotly !== 'undefined') {

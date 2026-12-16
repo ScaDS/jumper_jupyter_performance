@@ -134,21 +134,6 @@ subsets:
       ylim: null
       label: "Net Packets Recv"
       scope: "node-wide NIC counters — all users/processes; loopback excluded"
-    net_vs_disk_read:
-      type: composite_series
-      scope: "mixed — disk = level scope; network = node-wide"
-      series:
-        - column: io_read
-          label: "Disk Read (bytes/s)"
-          color: "steelblue"
-          width: 2.0
-        - column: net_bytes_recv
-          label: "Net Recv (bytes/s)"
-          color: "darkorange"
-          width: 2.0
-      title: "Disk Read vs Network Receive (bytes/s)"
-      ylim: null
-      label: "Disk vs Network"
 
   infiniband:
     ib_bytes_sent:

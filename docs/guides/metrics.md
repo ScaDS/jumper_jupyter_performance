@@ -72,11 +72,6 @@ kernel socket layer** and is invisible to `net_*`. No per-job attribution
 exists — counters reflect all jobs on the node. On nodes without IB
 hardware all values stay 0.
 
-### `net_vs_disk_read`
-
-Composite metric plotting disk read vs. network receive — useful to tell
-"no disk I/O" from "data came over the wire".
-
 ---
 
 ## Enabling optional collectors
