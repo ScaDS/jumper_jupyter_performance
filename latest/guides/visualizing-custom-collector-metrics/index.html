@@ -1790,6 +1790,14 @@ in <code>default_subsets:</code> at the top of <code>plots.yaml</code>:</p>
 <p>GPU subsets (<code>gpu</code>, <code>gpu_all</code>) are appended automatically at runtime when a GPU is
 detected, regardless of what is listed here.</p>
 <h2 id="example-combining-networkcollector-with-disk-io-on-one-panel">Example — combining NetworkCollector with disk I/O on one panel</h2>
+<div class="admonition tip">
+<p class="admonition-title">Often not needed</p>
+<p>The interactive viewer already shows different metrics on separate,
+resizable panels — usually the simplest way to compare disk and network.
+Use <code>composite_series</code> only when two series must share <strong>one</strong> axes
+(e.g. direct overlay comparison) — this metric is opt-in and not
+shipped by default.</p>
+</div>
 <p>A common HPC and ML scenario: you want to know whether your workload is
 bottlenecked by the local disk or by the network (e.g. data loaded from a
 Lustre/NFS mount). Both <code>io_read</code> and <code>net_bytes_recv</code> are collected as cumulative

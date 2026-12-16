@@ -752,23 +752,6 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="InfiniBand (ib_* — optional collector)">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#net_vs_disk_read" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        net_vs_disk_read
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
         <li class="md-nav__item">
@@ -1802,23 +1785,6 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="InfiniBand (ib_* — optional collector)">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#net_vs_disk_read" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        net_vs_disk_read
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
 </li>
       
         <li class="md-nav__item">
@@ -1989,9 +1955,6 @@ include <em>all</em> traffic on the node, not just your job's.</p>
 kernel socket layer</strong> and is invisible to <code>net_*</code>. No per-job attribution
 exists — counters reflect all jobs on the node. On nodes without IB
 hardware all values stay 0.</p>
-<h3 id="net_vs_disk_read"><code>net_vs_disk_read</code></h3>
-<p>Composite metric plotting disk read vs. network receive — useful to tell
-"no disk I/O" from "data came over the wire".</p>
 <hr />
 <h2 id="enabling-optional-collectors">Enabling optional collectors</h2>
 <p><code>network</code> and <code>infiniband</code> are registered under <code>optional_collectors</code> in
