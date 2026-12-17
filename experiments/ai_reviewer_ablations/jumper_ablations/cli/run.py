@@ -45,6 +45,23 @@ RUN_SCHEMA_VERSION = 1
 # is a normal thing to do and is recorded rather than refused.
 _RESUME_INVARIANTS = ("suite", "protocol", "usecases", "ablations")
 
+# Protocol fields that change how a request reaches the model, not what is
+# asked or measured: raising them mid-sweep keeps one experiment.
+_TRANSPORT_ONLY = ("max_retries",)
+
+
+def _invariant(snapshot: dict, field: str):
+    """The snapshot's value for *field*, without transport-only settings."""
+    value = snapshot.get(field)
+    if field != "protocol" or not isinstance(value, dict):
+        return value
+    llm = {
+        name: setting
+        for name, setting in (value.get("llm") or {}).items()
+        if name not in _TRANSPORT_ONLY
+    }
+    return {**value, "llm": llm}
+
 
 def _refuse_incompatible_resume(
     existing: dict,
@@ -62,7 +79,7 @@ def _refuse_incompatible_resume(
     changed = [
         field
         for field in _RESUME_INVARIANTS
-        if existing.get(field) != snapshot.get(field)
+        if _invariant(existing, field) != _invariant(snapshot, field)
     ]
     if not changed:
         return
