@@ -25,6 +25,10 @@ llm:
   # A repair that reasoned through all 16000 tokens returned nothing after
   # two minutes, in both of the 10-pair check's repairs; capped, it costs less.
   fix_max_tokens: 8000
+  # llm.scads.ai serves a key at most 6 requests at a time and refuses the
+  # rest with 429; 14 shards exceed that. With the default 2 retries 43 % of
+  # the first day's reviews were lost, so a request now waits for a slot.
+  max_retries: 50
   extra_body:
     chat_template_kwargs:
       reasoning_effort: medium
