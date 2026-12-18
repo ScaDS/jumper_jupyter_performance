@@ -53,6 +53,12 @@ shard:
   index: 0
   count: 1
 
+# Which passes a resume (same run_id) skips. "ok": only successful ones, so
+# every failure is tried again. "recorded": every pass with any outcome, so
+# only passes that never ran are run - a retry of a model failure would give
+# it a second chance the other passes did not get.
+resume_skip: ok
+
 # Which existing run the offline commands (export_judge, evaluate, report)
 # read. Null means the newest one under results_root. `run` ignores it: it
 # always writes a fresh directory.

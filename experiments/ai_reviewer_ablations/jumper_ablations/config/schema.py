@@ -287,6 +287,9 @@ class ExperimentConfig(BaseModel):
     metrics: MetricsConfig
     reporting: ReportingConfig
     shard: ShardConfig = Field(default_factory=ShardConfig)
+    # Which recorded passes a resume skips: "ok" retries every failure,
+    # "recorded" runs only the passes that have no outcome at all.
+    resume_skip: Literal["ok", "recorded"] = "ok"
 
 
 def load_experiment_config(config: DictConfig) -> ExperimentConfig:

@@ -90,7 +90,7 @@ def _refuse_incompatible_resume(
     )
 
 
-def _already_recorded(run_directory: RunDirectory) -> set:
+def _already_recorded(run_directory: RunDirectory, skip: str = "ok") -> set:
     """Passes this run directory already holds, as (usecase, ablation, rep).
 
     A sweep is hours to days of machine time and a kernel can die for reasons
@@ -103,6 +103,8 @@ def _already_recorded(run_directory: RunDirectory) -> set:
     then be picked up by a differently shaped set of shards - or by a single
     job with no sharding at all - and it will still skip what any of them
     finished.
+
+    With ``skip="recorded"`` a pass with any outcome counts, failed or not.
     """
     return {
         (
@@ -111,7 +113,7 @@ def _already_recorded(run_directory: RunDirectory) -> set:
             entry.get("repetition"),
         )
         for entry in run_directory.pass_entries()
-        if entry.get("status") == "ok"
+        if skip == "recorded" or entry.get("status") == "ok"
     }
 
 
@@ -194,7 +196,7 @@ def main(raw_config: DictConfig) -> int:
             f"shard {config.shard.label}: {len(mine)} of {len(grid)} pass(es)"
         )
 
-    done = _already_recorded(run_directory)
+    done = _already_recorded(run_directory, config.resume_skip)
     if done:
         logger.info(f"resuming: {len(done)} pass(es) already recorded")
 
