@@ -278,7 +278,9 @@ class SlurmMultinodeMonitor:
                                 memory_limits=msg.get("memory_limits", {}),
                                 cpu_handles=msg.get("cpu_handles", []),
                             )
-                            self.nodes.register_node(node_info)
+                            self.nodes.register_node(
+                                node_info, levels=msg.get("levels") or self.levels
+                            )
                             columns_by_level = msg.get("columns_by_level", {})
                             if columns_by_level:
                                 self.nodes.init_node_schema(hostname, columns_by_level)

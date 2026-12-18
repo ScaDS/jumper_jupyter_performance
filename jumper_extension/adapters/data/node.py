@@ -60,7 +60,12 @@ class NodeDataStore:
     def levels(self) -> List[str]:
         if not self._nodes:
             return get_available_levels()
-        return list(next(iter(self._nodes.values())).levels)
+        levels: List[str] = []
+        for perf in self._nodes.values():
+            for level in perf.levels:
+                if level not in levels:
+                    levels.append(level)
+        return levels
 
     # ------------------------------------------------------------------ #
     # Writing                                                             #
@@ -130,6 +135,8 @@ class NodeDataStore:
     def _aggregate(self, level: str, cell_history=None) -> pd.DataFrame:
         node_dfs: Dict[str, pd.DataFrame] = {}
         for n, perf in self._nodes.items():
+            if level not in perf.levels:
+                continue
             df = perf.view(level)
             if not df.empty:
                 df = df.copy()
@@ -140,7 +147,11 @@ class NodeDataStore:
             return pd.DataFrame()
         if len(node_dfs) == 1:
             df = next(iter(node_dfs.values()))
-            return self._attach_cell_index(df, cell_history) if cell_history else df
+            return (
+                self._attach_cell_index(df, cell_history)
+                if cell_history is not None
+                else df
+            )
 
         result = pd.concat(node_dfs.values(), ignore_index=True)
 
@@ -202,6 +213,8 @@ class NodeDataStore:
     def _attach_cell_index(self, df: pd.DataFrame, cell_history) -> pd.DataFrame:
         result = df.copy()
         result["cell_index"] = pd.NA
+        if "time" not in result.columns:
+            return result
         times = result["time"].to_numpy()
         for row in cell_history.data.itertuples(index=False):
             mask = (times >= row.start_time) & (times <= row.end_time)
