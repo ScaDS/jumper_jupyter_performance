@@ -73,8 +73,16 @@ def _key(usecase: Usecase) -> tuple[str, int]:
 class GeneratedEcco:
     """Inputs and populations of one run, shared by its generated usecases."""
 
-    def __init__(self, run_path: Path, usecases: list[Usecase]):
+    def __init__(
+        self,
+        run_path: Path,
+        usecases: list[Usecase],
+        with_population: bool = True,
+    ):
         self.root = Path(run_path) / VERIFICATION_DIRECTORY
+        # Off, the CodeNet spectrum is not measured: references and every
+        # suggestion still are, so correctness and memory are complete.
+        self.with_population = with_population
         self.needed: dict[tuple[str, int], int] = {}
         # Per usecase id: checked once, read for every suggestion of it.
         self._checked_inputs: dict[str, list[Path]] = {}
@@ -231,13 +239,17 @@ class GeneratedEcco:
         references.entries[ORIGINAL] = original
         references.entries[HUMAN_FAST] = fast.measurement
         references.expected_answers = [[digest] for digest in expected]
-        if expected:
-            references.population = spectrum_for(
-                self._population(usecase, inputs),
-                count,
-                expected,
-            )
+        if expected and self.with_population:
+            references.population = self.spectrum(usecase, expected)
         return references
+
+    def spectrum(self, usecase: Usecase, expected: list[str]) -> list[Measurement]:
+        """The CodeNet spectrum as *usecase* sees it, measured if need be."""
+        return spectrum_for(
+            self._population(usecase, self._inputs(usecase)),
+            usecase.manifest.verification.inputs_count,
+            expected,
+        )
 
     def suggestion(
         self,

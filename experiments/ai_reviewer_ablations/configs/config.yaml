@@ -59,6 +59,13 @@ shard:
 # it a second chance the other passes did not get.
 resume_skip: ok
 
+# cli.verify: time the CodeNet submissions of generated ECCO usecases for
+# Runtime % / Memory % (the longest part, a day or more), and which usecase
+# ids to verify (empty: all of the run). Correctness and the references are
+# measured either way.
+verify_population: true
+verify_usecases: []
+
 # Which existing run the offline commands (export_judge, evaluate, report)
 # read. Null means the newest one under results_root. `run` ignores it: it
 # always writes a fresh directory.

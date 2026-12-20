@@ -290,6 +290,12 @@ class ExperimentConfig(BaseModel):
     # Which recorded passes a resume skips: "ok" retries every failure,
     # "recorded" runs only the passes that have no outcome at all.
     resume_skip: Literal["ok", "recorded"] = "ok"
+    # cli.verify on generated ECCO usecases: whether to time the CodeNet
+    # submissions (Runtime % / Memory %). Off, it measures correctness and
+    # the references only - hours instead of a day or two.
+    verify_population: bool = True
+    # cli.verify: only these usecase ids; empty verifies every one of the run.
+    verify_usecases: list[str] = Field(default_factory=list)
 
 
 def load_experiment_config(config: DictConfig) -> ExperimentConfig:

@@ -57,7 +57,18 @@ register_resolvers()
 def _references(usecase, run_path: Path, generated: GeneratedEcco) -> References:
     path = usecase_directory(run_path, usecase.id) / REFERENCES_NAME
     if path.is_file():
-        return References.model_validate_json(path.read_text(encoding="utf-8"))
+        references = References.model_validate_json(path.read_text(encoding="utf-8"))
+        # Written by a run that skipped the CodeNet spectrum: add it now.
+        if (
+            is_generated(usecase)
+            and generated.with_population
+            and references.expected_answers
+            and not references.population
+        ):
+            expected = [answer[0] for answer in references.expected_answers]
+            references.population = generated.spectrum(usecase, expected)
+            write_model(references, path)
+        return references
     logger.info(f"{usecase.id}: measuring references")
     if is_generated(usecase):
         references = generated.references(usecase)
@@ -92,10 +103,12 @@ def main(raw_config: DictConfig) -> int:
     configure_logging()
     config = load_experiment_config(raw_config)
     run = resolve_run(config)
+    wanted = set(config.verify_usecases)
     usecases = {
         usecase_id: usecase
         for usecase_id, usecase in discover_usecases(Path(config.usecases_root)).items()
         if usecase.manifest.verification is not None
+        and (not wanted or usecase_id in wanted)
     }
     contexts = [
         context
@@ -107,7 +120,13 @@ def main(raw_config: DictConfig) -> int:
         return 0
 
     verified_ids = sorted({context.usecase_id for context in contexts})
-    generated = GeneratedEcco(run.path, [usecases[usecase_id] for usecase_id in verified_ids])
+    generated = GeneratedEcco(
+        run.path,
+        [usecases[usecase_id] for usecase_id in verified_ids],
+        config.verify_population,
+    )
+    if not config.verify_population:
+        logger.info("CodeNet spectrum skipped: no Runtime % / Memory %")
     for usecase_id in verified_ids:
         usecase = usecases[usecase_id]
         references = _references(
