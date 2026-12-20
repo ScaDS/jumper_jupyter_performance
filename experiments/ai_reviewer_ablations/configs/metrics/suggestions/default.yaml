@@ -32,6 +32,10 @@ metrics:
   - id: correctness_conditioned_speedup
     enabled: true
     parameters: {}
+  # The headline speedup: every suggestion counts, a rejected one as 1.0.
+  - id: delivered_speedup
+    enabled: true
+    parameters: {}
   - id: rank_quality
     enabled: true
     parameters: {}

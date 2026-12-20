@@ -25,6 +25,7 @@
 | `fast_p` | `P(correct ∧ speedup > p)` | new `fast_p`, `p ∈ {1, 1.5, 2}`; closest existing: `correctness_conditioned_speedup` |
 | Speedup vs `torch.compile` | `T(torch.compile Model) / T(generated)` | new `compile_speedup` |
 | Geometric mean speedup | `exp(mean(log speedup))` | `mean_median_speedup.geometric_mean_speedup`, `correctness_conditioned_speedup.geometric_mean_speedup` |
+| — (ours) | — | new `delivered_speedup` — **Delivered speedup**: geometric mean and median over *every* suggestion, a correct one at its speedup, any other at 1.0 (the user keeps the original cell); `fallback_share` is the share counted as 1.0. Generations dropped as empty-context and passes whose prefix failed are not in it |
 
 
 >  PyTorch Eager - default PyTorch non-optimized mode of execution

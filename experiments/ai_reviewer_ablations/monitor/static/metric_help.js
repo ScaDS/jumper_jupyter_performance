@@ -31,6 +31,7 @@ const metricHelp = (() => {
         "mean_median_correct_speedup",
         "best_speedup",
         "correctness_conditioned_speedup",
+        "delivered_speedup",
         "memory_reduction",
         "fast_p",
         "compile_speedup",
@@ -157,6 +158,35 @@ const metricHelp = (() => {
       [String.raw`N`, "every suggestion of every generation (suggestions)"],
     ],
     read: "The share of suggestions the conditioned speedup is computed over.",
+  };
+
+  // A rejected suggestion leaves the original cell in place, so it delivers
+  // 1x rather than dropping out of the average.
+  const DELIVERED = String.raw`d_i = \begin{cases} s_i & i \in C \\ 1 & \text{otherwise} \end{cases}`;
+  for (const [aggregate, value] of [
+    ["geometric", "geometric_mean_speedup"],
+    ["median", "median_speedup"],
+  ]) {
+    HELP[`delivered_speedup.${value}`] = {
+      source: "Ours",
+      tex: String.raw`\mathrm{${value.replaceAll("_", "\\_")}} = ` +
+        `${AGGREGATES[aggregate]("N", "|N|", "d_i")},\\quad ${DELIVERED}`,
+      legend: [
+        SYMBOLS.speedup, SYMBOLS.correct,
+        [String.raw`N`, "every suggestion of every generation (suggestions)"],
+        ...(aggregate === "geometric" ? [SYMBOLS.geometric] : []),
+      ],
+      read: "What the pipeline delivers: a failed or wrong rewrite counts as the original cell, 1x.",
+    };
+  }
+  HELP["delivered_speedup.fallback_share"] = {
+    source: "Ours",
+    tex: String.raw`\mathrm{fallback\_share} = 1 - \frac{|C|}{|N|}`,
+    legend: [
+      SYMBOLS.correct,
+      [String.raw`N`, "every suggestion of every generation (suggestions)"],
+    ],
+    read: "The share of suggestions counted as 1x.",
   };
 
   for (const [outer, value, set] of [

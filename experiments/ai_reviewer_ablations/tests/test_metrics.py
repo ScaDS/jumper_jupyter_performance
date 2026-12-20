@@ -43,6 +43,16 @@ def test_correctness_conditioned_speedup_reports_its_coverage(cell):
     assert values["suggestions"] == 9
 
 
+def test_delivered_speedup_counts_every_rejected_suggestion_as_one(cell):
+    values = _values("delivered_speedup", cell)
+
+    # Per generation: 4x correct, 8x wrong and one that never ran -> 4, 1, 1.
+    assert values["suggestions"] == 9
+    assert values["geometric_mean_speedup"] == pytest.approx(4.0 ** (1 / 3))
+    assert values["median_speedup"] == pytest.approx(1.0)
+    assert values["fallback_share"] == pytest.approx(2 / 3)
+
+
 def test_pass_at_k_requires_correctness_not_just_execution(cell):
     values = _values("pass_at_k", cell)
 
